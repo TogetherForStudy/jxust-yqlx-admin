@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# 环境变量：真实配置本地维护，只提交 .env.example 模板
+.env
+.env.dev
+.env.prod
+.env.*.local
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
