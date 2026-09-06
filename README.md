@@ -160,11 +160,21 @@ Axios 客户端会自动把它规范化为以下形式之一：
 - 如果你传入的是完整版本化接口前缀，例如 `/api/v0`，则直接使用。
 - 如果你传入的是站点根地址，则会自动补成 `/api/v0`。
 
-推荐在项目根目录创建 `.env.local`：
+真实配置按环境分成两个文件，都不入库，只有 `.env.example` 作为模板提交：
 
-```env
-VITE_API_BASE_URL=https://your-domain.com
+| 文件 | 用途 | 加载方式 |
+| --- | --- | --- |
+| `.env.dev` | 本地开发，指向本机 apiserver | `pnpm dev`（即 `vite --mode dev`） |
+| `.env.prod` | 生产构建 | `pnpm build` / `./deploy.sh`（即 `vite build --mode prod`） |
+
+首次拉取代码后，从模板复制出这两份再按需修改：
+
+```shell
+cp .env.example .env.dev
+cp .env.example .env.prod
 ```
+
+不带 `--mode` 直接 `vite build` 时两个文件都不会被读取，此时 `src/api/client.ts` 回落到内置的生产地址 `https://wx.ntrun.com`，因此漏传 mode 也不会把开发地址带上线。
 
 如果后端已经带版本号，也可以直接写：
 

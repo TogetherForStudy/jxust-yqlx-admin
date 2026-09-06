@@ -38,7 +38,7 @@ fi
 
 echo "==> Building"
 node_modules/.bin/tsc -b
-node_modules/.bin/vite build
+node_modules/.bin/vite build --mode prod
 
 echo "==> Deploying to ${REMOTE}:${REMOTE_DIR}"
 rsync -avz --delete dist/ "${REMOTE}:${REMOTE_DIR}"
