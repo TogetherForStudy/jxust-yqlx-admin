@@ -5,6 +5,7 @@ import DashboardPage from "@/pages/dashboard";
 import UsersPage from "@/pages/users";
 import RBACPage from "@/pages/rbac";
 import NotificationsPage from "@/pages/notifications";
+import NotificationEditorPage from "@/pages/notifications/editor";
 import FeaturesPage from "@/pages/features";
 import ContributionsPage from "@/pages/contributions";
 import ReviewsPage from "@/pages/reviews";
@@ -17,6 +18,7 @@ import QuestionsPage from "@/pages/questions";
 import FailRatesPage from "@/pages/failrates";
 import OrganizationsPage from "@/pages/organizations";
 import AgentPage from "@/pages/agent";
+import ImagesPage from "@/pages/images";
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -28,11 +30,14 @@ export const router = createBrowserRouter([
       { path: "users", element: <UsersPage /> },
       { path: "rbac", element: <RBACPage /> },
       { path: "notifications", element: <NotificationsPage /> },
+      { path: "notifications/new", element: <NotificationEditorPage /> },
+      { path: "notifications/:id/edit", element: <NotificationEditorPage /> },
       { path: "features", element: <FeaturesPage /> },
       { path: "contributions", element: <ContributionsPage /> },
       { path: "reviews", element: <ReviewsPage /> },
       { path: "materials", element: <MaterialsPage /> },
       { path: "heroes", element: <HeroesPage /> },
+      { path: "images", element: <ImagesPage /> },
       { path: "config", element: <ConfigPage /> },
       { path: "points", element: <PointsPage /> },
       { path: "course-tables", element: <CourseTablesPage /> },

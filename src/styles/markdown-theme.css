@@ -1,0 +1,838 @@
+/* ============================================================
+   Border Theme — Full markdown content styles
+   Adapted from Obsidian Border theme by Akifyss
+   https://github.com/Akifyss/obsidian-border
+   Selectors retargeted to .theme-border .md-prose for admin TipTap / preview
+   ============================================================ */
+
+/* ============================================================
+   1.  CSS Variables & Base
+   ============================================================ */
+.theme-border {
+  /* Accent color palette (from Border theme line 3854-3959 & 6927-7013) */
+  --bt-color-red: #dd2c38;
+  --bt-color-orange: #de7417;
+  --bt-color-yellow: #c09c0c;
+  --bt-color-green: #1da51d;
+  --bt-color-blue: #1775d9;
+  --bt-color-purple: #8f47e1;
+  --bt-color-cyan: #16a6ab;
+  --bt-color-pink: #dd1399;
+
+  --bt-accent-h: 232;
+  --bt-accent-s: 96%;
+  --bt-accent-l: 64%;
+  --bt-accent: hsla(var(--bt-accent-h), var(--bt-accent-s), var(--bt-accent-l));
+
+  /* Line height (line 6909-6912) */
+  --bt-line-height-normal: 1.5;
+  --bt-line-height-customize: var(--bt-line-height-normal);
+
+  /* Radius */
+  --bt-radius-s: 4px;
+  --bt-radius-m: 6px;
+
+  /* Blockquote (line 8318-8330) */
+  --bt-blockquote-border-thickness: 3px;
+  --bt-blockquote-border-color: var(--bt-accent);
+  --bt-blockquote-font-style: normal;
+  --bt-blockquote-padding: 8px;
+  --bt-blockquote-background-light: #ffffff;
+  --bt-blockquote-background-dark: #252528;
+
+  /* Inline code (line 8477-8485) */
+  --bt-inline-code-color: var(--bt-color-pink);
+  --bt-inline-code-bg-light: color-mix(in srgb, var(--bt-color-pink) 6%, transparent);
+  --bt-inline-code-bg-dark: color-mix(in srgb, var(--bt-color-pink) 10%, transparent);
+
+  /* Code block (line 8493-8512) */
+  --bt-code-radius: var(--bt-radius-s);
+  --bt-code-normal: var(--bt-color-pink);
+  --bt-code-comment: var(--bt-color-purple);
+  --bt-code-function: var(--bt-color-yellow);
+  --bt-code-important: var(--bt-color-orange);
+  --bt-code-keyword: var(--bt-color-pink);
+  --bt-code-operator: var(--bt-color-red);
+  --bt-code-property: var(--bt-color-cyan);
+  --bt-code-punctuation: currentColor;
+  --bt-code-string: var(--bt-color-green);
+  --bt-code-tag: var(--bt-color-red);
+  --bt-code-value: var(--bt-color-purple);
+  --bt-code-bg-light: transparent;
+  --bt-code-bg-dark: transparent;
+  --bt-code-border-light: 1px dashed hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.2);
+  --bt-code-border-dark: 1px dashed hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.2);
+
+  /* Table (line 8593-8597) */
+  --bt-table-header-bg-light: var(--bt-blockquote-background-light);
+  --bt-table-header-bg-dark: var(--bt-blockquote-background-dark);
+
+  /* Bold / Italic (line 7802-7815) */
+  --bt-bold-color: inherit;
+  --bt-bold-weight: 650;
+  --bt-italic-color: var(--bt-color-orange);
+
+  /* Bold color variants */
+  &.bold-red  { --bt-bold-color: var(--bt-color-red); }
+  &.bold-blue { --bt-bold-color: var(--bt-color-blue); }
+
+  /* Link (line 7575-7578) */
+  --bt-link-external-color: var(--bt-color-blue);
+  --bt-link-external-color-hover: var(--bt-color-blue);
+
+  /* List (line 7818-7827) */
+  --bt-list-indent: 2em;
+  --bt-list-spacing: 0.075em;
+  --bt-list-bullet-size: 0.3em;
+  --bt-list-bullet-size-alt: 0.15em;
+  --bt-list-marker-color: var(--bt-accent);
+
+  /* Checkbox (line 7920-7927) */
+  --bt-checkbox-radius: 4px;
+  --bt-checkbox-color: var(--bt-color-green);
+  --bt-checkbox-color-hover: var(--bt-color-green);
+  --bt-checkbox-border-color: #8d90a5;
+  --bt-task-done-color: #8d90a5;
+
+  /* Callout (line 8199-8315) */
+  --bt-callout-border-width: 0px;
+  --bt-callout-border-opacity: 0.25;
+  --bt-callout-padding: 12px 12px 12px 20px;
+  --bt-callout-radius: var(--bt-radius-s);
+
+  /* Embed (line 8626-8628) */
+  --bt-embed-border-radius: var(--bt-radius-s);
+
+  /* Image transition */
+  --bt-anim-duration-fast: 0.15s;
+}
+
+/* ---- Dark mode overrides (line 3994-4160) ---- */
+.theme-border.dark,
+.dark .theme-border {
+  /* Dark mode accent: reduced saturation to avoid harshness on dark bg */
+  --bt-accent-h: 232;
+  --bt-accent-s: 40%;
+  --bt-accent-l: 60%;
+
+  /* Dark mode color palette — lighter/pastel variants */
+  --bt-color-red: rgb(255, 120, 129);
+  --bt-color-orange: rgb(251, 187, 131);
+  --bt-color-yellow: rgb(255, 232, 139);
+  --bt-color-green: rgb(124, 211, 124);
+  --bt-color-blue: rgb(137, 189, 244);
+  --bt-color-purple: rgb(203, 158, 255);
+  --bt-color-cyan: rgb(134, 223, 226);
+  --bt-color-pink: rgb(242, 182, 222);
+
+  /* Dark mode border colors */
+  --bt-code-border-dark: 1px dashed hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), calc(0.9 * var(--bt-accent-l)), 0.2);
+  --bt-checkbox-border-color: #9ba1b6;
+  --bt-task-done-color: #9ba1b6;
+}
+
+/* ============================================================
+   2.  Prose base
+   ============================================================ */
+.theme-border .md-prose {
+  line-height: var(--bt-line-height-customize);
+  color: inherit;
+}
+
+/* justify text (line 6920-6921) */
+.theme-border .md-prose p {
+  text-align: justify;
+  text-justify: auto;
+}
+
+/* ============================================================
+   3.  Headings h1–h6 (from line 6927-7572)
+       Colored accent bars + optional dividers
+   ============================================================ */
+
+/* Shared heading reset */
+.theme-border .md-prose h1,
+.theme-border .md-prose h2,
+.theme-border .md-prose h3,
+.theme-border .md-prose h4,
+.theme-border .md-prose h5,
+.theme-border .md-prose h6 {
+  position: relative;
+  border-bottom: none;
+  text-indent: 0;
+}
+
+/* ---- h1 (red accent, 700 weight, 1.3em) ---- */
+.theme-border .md-prose h1 {
+  font-size: 1.3em;
+  font-weight: 700;
+  line-height: 1.3;
+  padding-left: 14px;
+  margin-top: 0.9em;
+  margin-bottom: 0.45em;
+  color: inherit;
+}
+
+.theme-border .md-prose h1::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--bt-color-red);
+}
+
+/* ---- h2 (orange accent, 675 weight, 1.24em) ---- */
+.theme-border .md-prose h2 {
+  font-size: 1.24em;
+  font-weight: 675;
+  line-height: 1.3;
+  padding-left: 14px;
+  margin-top: 0.85em;
+  margin-bottom: 0.4em;
+  color: inherit;
+}
+
+.theme-border .md-prose h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--bt-color-orange);
+}
+
+/* ---- h3 (yellow accent, 650 weight, 1.18em) ---- */
+.theme-border .md-prose h3 {
+  font-size: 1.18em;
+  font-weight: 650;
+  line-height: 1.35;
+  padding-left: 14px;
+  margin-top: 0.8em;
+  margin-bottom: 0.35em;
+  color: inherit;
+}
+
+.theme-border .md-prose h3::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--bt-color-yellow);
+}
+
+/* ---- h4 (green accent, 625 weight, 1.12em) ---- */
+.theme-border .md-prose h4 {
+  font-size: 1.12em;
+  font-weight: 625;
+  line-height: 1.35;
+  padding-left: 14px;
+  margin-top: 0.75em;
+  margin-bottom: 0.3em;
+  color: inherit;
+}
+
+.theme-border .md-prose h4::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--bt-color-green);
+}
+
+/* ---- h5 (blue accent, 600 weight, 1.06em) ---- */
+.theme-border .md-prose h5 {
+  font-size: 1.06em;
+  font-weight: 600;
+  line-height: 1.4;
+  padding-left: 14px;
+  margin-top: 0.7em;
+  margin-bottom: 0.3em;
+  color: inherit;
+}
+
+.theme-border .md-prose h5::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--bt-color-blue);
+}
+
+/* ---- h6 (purple accent, 575 weight, 1.02em) ---- */
+.theme-border .md-prose h6 {
+  font-size: 1.02em;
+  font-weight: 575;
+  line-height: 1.4;
+  padding-left: 14px;
+  margin-top: 0.7em;
+  margin-bottom: 0.3em;
+  color: inherit;
+}
+
+.theme-border .md-prose h6::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--bt-color-purple);
+}
+
+/* ============================================================
+   4.  Links (line 7573-7592)
+   ============================================================ */
+.theme-border .md-prose a {
+  color: var(--bt-link-external-color);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, var(--bt-link-external-color) 55%, transparent);
+  font-weight: 500;
+  transition: background-color var(--bt-anim-duration-fast) ease;
+}
+
+.theme-border .md-prose a:hover {
+  border-radius: var(--bt-radius-s);
+  background-color: hsla(var(--bt-accent-h), var(--bt-accent-s), var(--bt-accent-l), 0.12);
+  text-decoration: underline;
+  text-decoration-color: var(--bt-link-external-color);
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose a:hover {
+  background-color: hsla(var(--bt-accent-h), 12%, 40%, 0.25);
+}
+
+/* ============================================================
+   5.  Bold & Italic (line 7802-7815)
+   ============================================================ */
+.theme-border .md-prose strong {
+  color: var(--bt-bold-color);
+  font-weight: var(--bt-bold-weight);
+}
+
+.theme-border .md-prose em {
+  color: var(--bt-italic-color);
+}
+
+/* ============================================================
+   6.  Lists (line 7818-7919)
+       Colored markers
+   ============================================================ */
+.theme-border .md-prose ul > li::marker {
+  color: var(--bt-list-marker-color);
+}
+
+.theme-border .md-prose ul ul > li::marker {
+  color: var(--bt-list-marker-color);
+}
+
+.theme-border .md-prose ul ul ul > li::marker {
+  color: var(--bt-list-marker-color);
+}
+
+.theme-border .md-prose ol > li::marker {
+  color: var(--bt-list-marker-color);
+  font-weight: 600;
+}
+
+/* ============================================================
+   7.  Blockquotes (line 8316-8430)
+       Rounded corners, colored left border, patterned bg
+   ============================================================ */
+.theme-border .md-prose blockquote {
+  position: relative;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 14px 10px 27px;
+  margin: 1.25em 0;
+  font-style: var(--bt-blockquote-font-style);
+  color: inherit;
+  background: #fafafa;
+  quotes: none;
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose blockquote {
+  background: var(--bt-blockquote-background-dark);
+}
+
+/* Left accent border */
+.theme-border .md-prose blockquote::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background-color: var(--bt-blockquote-border-color);
+  pointer-events: none;
+}
+
+/* Nested blockquotes (line 8345-8356) */
+.theme-border .md-prose blockquote > blockquote {
+  padding-left: calc(16px + var(--bt-blockquote-border-thickness));
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.theme-border .md-prose blockquote > blockquote::before {
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+/* ============================================================
+   8.  Inline Code (line 8470-8485)
+       Pink color with patterned background
+   ============================================================ */
+.theme-border .md-prose :not(pre) > code {
+  color: var(--bt-inline-code-color);
+  background: var(--bt-inline-code-bg-light);
+  border-radius: var(--bt-radius-s);
+  padding: 2px 6px;
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+.theme-border.dark .md-prose :not(pre) > code,
+.dark .theme-border .md-prose :not(pre) > code {
+  background: var(--bt-inline-code-bg-dark);
+}
+
+/* ============================================================
+   9.  Code Blocks (line 8493-8545)
+       Dashed border, patterned background
+   ============================================================ */
+.theme-border .md-prose pre {
+  background: var(--bt-code-bg-light);
+  border: var(--bt-code-border-light);
+  border-radius: var(--bt-code-radius);
+  box-shadow: none;
+  margin: 1.25em 0;
+  padding: 1em;
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose pre {
+  background: var(--bt-code-bg-dark);
+  border: var(--bt-code-border-dark);
+}
+
+.theme-border .md-prose pre code {
+  color: currentColor;
+  background: none;
+  padding: 0;
+}
+
+/* ============================================================
+   10. Tables (line 8593-8624)
+       Patterned header background, full width
+   ============================================================ */
+.theme-border .md-prose .table-wrapper {
+  border-radius: var(--bt-radius-s);
+  /* Keep horizontal scroll for wide tables; clip only the vertical corners */
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 1.25em 0;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.theme-border .md-prose table {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  border: none;
+}
+
+.theme-border .md-prose thead tr {
+  background: var(--bt-table-header-bg-light);
+  border-bottom: none;
+}
+
+.theme-border.dark .md-prose thead tr,
+.dark .theme-border .md-prose thead tr {
+  background: var(--bt-table-header-bg-dark);
+}
+
+.theme-border .md-prose th,
+.theme-border .md-prose td {
+  padding: 10px 14px;
+  border: none;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.theme-border .md-prose thead th {
+  font-weight: 650;
+  background: hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.08);
+}
+
+.theme-border.dark .md-prose thead th,
+.dark .theme-border .md-prose thead th {
+  background: hsla(var(--bt-accent-h), 12%, 40%, 0.18);
+}
+
+.theme-border .md-prose tbody tr:nth-child(even) {
+  background: var(--bt-blockquote-background-light);
+}
+
+.theme-border.dark .md-prose tbody tr:nth-child(even),
+.dark .theme-border .md-prose tbody tr:nth-child(even) {
+  background: var(--bt-blockquote-background-dark);
+}
+
+/* ============================================================
+   11. Images (line 8643-8676)
+       Center alignment, dark mode dimming
+   ============================================================ */
+.theme-border .md-prose img:not([class]) {
+  display: block;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  border-radius: var(--bt-radius-s);
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose img {
+  opacity: 0.75;
+  transition: opacity var(--bt-anim-duration-fast) linear;
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose img:hover {
+  opacity: 1;
+}
+
+/* ============================================================
+   12. Callouts / Admonitions (line 8199-8315)
+   ============================================================ */
+.theme-border .md-prose blockquote.callout,
+.theme-border .md-prose .callout {
+  position: relative;
+  border: none !important;
+  border-radius: 6px;
+  padding: 10px 14px 10px 27px;
+  margin: 1.25em 0;
+  background: #fafafa;
+  color: inherit;
+}
+
+.theme-border.dark .md-prose blockquote.callout,
+.dark .theme-border .md-prose blockquote.callout,
+.theme-border.dark .md-prose .callout,
+.dark .theme-border .md-prose .callout {
+  background: #252528;
+}
+
+.theme-border .md-prose .callout::before,
+.theme-border .md-prose blockquote.callout::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background-color: var(--bt-accent);
+  pointer-events: none;
+}
+
+.theme-border .md-prose .callout-title {
+  display: block;
+  font-weight: 650;
+  margin: 0 0 6px;
+  color: var(--bt-accent);
+}
+
+/* Specific callout colors */
+.theme-border .md-prose .callout-tip::before,
+.theme-border .md-prose .callout-success::before { background-color: var(--bt-color-green) !important; }
+.theme-border .md-prose .callout-tip .callout-title,
+.theme-border .md-prose .callout-success .callout-title { color: var(--bt-color-green); }
+
+.theme-border .md-prose .callout-warning::before,
+.theme-border .md-prose .callout-caution::before { background-color: var(--bt-color-orange) !important; }
+.theme-border .md-prose .callout-warning .callout-title,
+.theme-border .md-prose .callout-caution .callout-title { color: var(--bt-color-orange); }
+
+.theme-border .md-prose .callout-danger::before,
+.theme-border .md-prose .callout-error::before { background-color: var(--bt-color-red) !important; }
+.theme-border .md-prose .callout-danger .callout-title,
+.theme-border .md-prose .callout-error .callout-title { color: var(--bt-color-red); }
+
+.theme-border .md-prose .callout-info::before,
+.theme-border .md-prose .callout-cyan::before { background-color: var(--bt-color-cyan) !important; }
+.theme-border .md-prose .callout-info .callout-title,
+.theme-border .md-prose .callout-cyan .callout-title { color: var(--bt-color-cyan); }
+
+.theme-border .md-prose .callout-important::before,
+.theme-border .md-prose .callout-purple::before { background-color: var(--bt-color-purple) !important; }
+.theme-border .md-prose .callout-important .callout-title,
+.theme-border .md-prose .callout-purple .callout-title { color: var(--bt-color-purple); }
+
+.theme-border .md-prose .callout-note::before { background-color: var(--bt-accent) !important; }
+.theme-border .md-prose .callout-note .callout-title { color: var(--bt-accent); }
+
+.theme-border .md-prose .callout-content {
+  padding: 0;
+  border-radius: 0;
+}
+
+/* ============================================================
+   13. Checkboxes / Task Lists (line 7920-8198)
+       Styled checkboxes with custom colors
+   ============================================================ */
+.theme-border .md-prose ul:has(input[type="checkbox"]),
+.theme-border .md-prose ol:has(input[type="checkbox"]) {
+  list-style: none !important;
+  list-style-type: none !important;
+  padding-left: 0 !important;
+}
+
+.theme-border .md-prose li:has(input[type="checkbox"]) {
+  list-style: none !important;
+  list-style-type: none !important;
+  display: flex !important;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.theme-border .md-prose li:has(input[type="checkbox"])::marker {
+  display: none !important;
+  content: "" !important;
+}
+
+.theme-border .md-prose input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--bt-checkbox-border-color);
+  border-radius: var(--bt-checkbox-radius);
+  cursor: pointer;
+  background: transparent;
+  vertical-align: middle;
+  margin-right: 8px;
+  box-sizing: border-box;
+  transition: box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.theme-border .md-prose input[type="checkbox"]:checked {
+  background-color: var(--bt-checkbox-color);
+  border-color: var(--bt-checkbox-color);
+}
+
+.theme-border .md-prose input[type="checkbox"]:checked::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: white;
+  mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 16 16'%3e%3cg clip-path='url(%23a)'%3e%3cpath fill='black' d='M15.53 2.41a1.5 1.5 0 0 1 .06 2.12l-8.5 9a1.501 1.501 0 0 1-2.15.03l-4.5-4.5a1.5 1.5 0 0 1 2.12-2.12l3.41 3.408 7.44-7.878a1.5 1.5 0 0 1 2.12-.06Z'/%3e%3c/g%3e%3cdefs%3e%3cclipPath id='a'%3e%3cpath fill='white' d='M0 0h16v16H0z'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e");
+  -webkit-mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 16 16'%3e%3cg clip-path='url(%23a)'%3e%3cpath fill='black' d='M15.53 2.41a1.5 1.5 0 0 1 .06 2.12l-8.5 9a1.501 1.501 0 0 1-2.15.03l-4.5-4.5a1.5 1.5 0 0 1 2.12-2.12l3.41 3.408 7.44-7.878a1.5 1.5 0 0 1 2.12-.06Z'/%3e%3c/g%3e%3cdefs%3e%3cclipPath id='a'%3e%3cpath fill='white' d='M0 0h16v16H0z'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e");
+  mask-size: contain;
+  -webkit-mask-size: contain;
+}
+
+.theme-border .md-prose input[type="checkbox"]:hover {
+  outline: 2px solid hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.25);
+  outline-offset: 2px;
+}
+
+.theme-border .md-prose input[type="checkbox"]:checked:hover {
+  filter: brightness(1.075);
+}
+
+/* Checklist done decoration (line 7929) */
+.theme-border .md-prose li.task-list-item:has(input[type="checkbox"]:checked),
+.theme-border .md-prose .task-list-item:has(input[type="checkbox"]:checked) {
+  text-decoration: line-through;
+  color: var(--bt-task-done-color, #8d90a5);
+}
+
+/* ============================================================
+   14. Keyboard <kbd> (line 8466-8469)
+   ============================================================ */
+.theme-border .md-prose kbd {
+  background-color: hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.1);
+  color: currentColor;
+  border-radius: var(--bt-radius-s);
+  padding: 2px 6px;
+  font-size: 0.85em;
+  font-family: inherit;
+  border: 1px solid hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.2);
+  box-shadow: 0 1px 0 hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.15);
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose kbd {
+  background-color: hsla(var(--bt-accent-h), 12%, 40%, 0.15);
+  border-color: hsla(var(--bt-accent-h), 12%, 50%, 0.25);
+  box-shadow: 0 1px 0 hsla(var(--bt-accent-h), 12%, 40%, 0.2);
+}
+
+/* ============================================================
+   15. Horizontal Rule
+   ============================================================ */
+.theme-border .md-prose hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    hsla(var(--bt-accent-h), calc(var(--bt-accent-s) * 0.4), var(--bt-accent-l), 0.5),
+    transparent
+  );
+  margin: 2em 0;
+}
+
+/* ============================================================
+   16. Embeds / Transclusions (line 8625-8642)
+   ============================================================ */
+.theme-border .md-prose .markdown-embed {
+  border-radius: var(--bt-embed-border-radius);
+}
+
+/* ============================================================
+   17. Inline title divider (from Border body vars)
+   ============================================================ */
+.theme-border .md-prose h1:first-child {
+  border-bottom: 1px solid hsla(var(--bt-accent-h), calc(0.4 * var(--bt-accent-s)), var(--bt-accent-l), 0.3);
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+
+/* ============================================================
+   18. Superscript / Subscript
+   ============================================================ */
+.theme-border .md-prose sup,
+.theme-border .md-prose sub {
+  color: var(--bt-accent);
+}
+
+/* ============================================================
+   19. Mark / Highlight
+   ============================================================ */
+.theme-border .md-prose mark {
+  background-color: hsla(var(--bt-accent-h), var(--bt-accent-s), var(--bt-accent-l), 0.25);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.theme-border.dark .md-prose, .dark .theme-border .md-prose mark {
+  background-color: hsla(var(--bt-accent-h), var(--bt-accent-s), var(--bt-accent-l), 0.35);
+}
+
+/* ============================================================
+   20. Abbreviation
+   ============================================================ */
+.theme-border .md-prose abbr[title] {
+  text-decoration: underline dotted var(--bt-accent);
+  cursor: help;
+}
+
+
+/* ============================================================
+   Admin / TipTap adapters
+   ============================================================ */
+.theme-border .md-prose ul {
+  list-style-type: disc;
+  padding-left: var(--bt-list-indent);
+  margin: 0.5em 0 0.85em;
+}
+
+.theme-border .md-prose ol {
+  list-style-type: decimal;
+  padding-left: var(--bt-list-indent);
+  margin: 0.5em 0 0.85em;
+}
+
+.theme-border .md-prose li {
+  display: list-item;
+  margin-bottom: var(--bt-list-spacing);
+}
+
+.theme-border .md-prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+.theme-border .md-prose .tableWrapper {
+  border-radius: var(--bt-radius-s);
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 1.25em 0;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.theme-border .md-prose li p {
+  margin: 0;
+}
+
+.theme-border .md-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.5em 0 0.85em;
+}
+
+.theme-border .md-prose li[data-type="taskItem"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+  margin-bottom: 0.35em;
+  list-style: none;
+}
+
+.theme-border .md-prose li[data-type="taskItem"] > label {
+  user-select: none;
+  margin-top: 0.2em;
+  cursor: pointer;
+}
+
+.theme-border .md-prose li[data-type="taskItem"] > div {
+  flex: 1;
+}
+
+.theme-border .md-prose li[data-type="taskItem"][data-checked="true"] > div {
+  text-decoration: line-through;
+  color: var(--bt-color-purple);
+}
+
+.theme-border .md-prose h1::before,
+.theme-border .md-prose h2::before,
+.theme-border .md-prose h3::before,
+.theme-border .md-prose h4::before,
+.theme-border .md-prose h5::before,
+.theme-border .md-prose h6::before {
+  pointer-events: none;
+}
+
+.theme-border .md-prose pre code {
+  font-size: 0.875em;
+  line-height: 1.6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.theme-border .md-prose p.is-editor-empty:first-child::before {
+  color: var(--muted-foreground, #71717a);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

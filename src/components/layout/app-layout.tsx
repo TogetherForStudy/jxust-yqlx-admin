@@ -35,6 +35,7 @@ import {
   Activity,
   Building2,
   BotMessageSquare,
+  ImageIcon,
 } from "lucide-react";
 
 type NavItem = {
@@ -73,6 +74,7 @@ const navGroups: NavGroup[] = [
       { title: "教师评价", href: "/reviews", icon: Star },
       { title: "资料管理", href: "/materials", icon: BookOpen },
       { title: "英雄榜", href: "/heroes", icon: Trophy },
+      { title: "图片管理", href: "/images", icon: ImageIcon },
       { title: "刷题管理", href: "/questions", icon: FileText },
       { title: "组织管理", href: "/organizations", icon: Building2 },
     ],
