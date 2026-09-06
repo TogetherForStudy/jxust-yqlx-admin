@@ -1,10 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   listNotifications,
   getNotification,
-  createNotification,
-  updateNotification,
   deleteNotification,
   approveNotification,
   publishNotification,
@@ -39,8 +38,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { MarkdownPreview } from "@/components/markdown-editor";
 import { toast } from "sonner";
 import { useAuthStore } from "@/hooks/use-auth";
 import {
@@ -174,7 +173,11 @@ function NotificationListTab() {
             </button>
           ))}
         </div>
-        <CreateNotificationDialog />
+        <Button asChild size="sm" className="h-8">
+          <Link to="/notifications/new">
+            <Plus className="h-3.5 w-3.5 mr-1" />新建通知
+          </Link>
+        </Button>
       </div>
 
       {/* List */}
@@ -210,7 +213,11 @@ function NotificationListTab() {
                   </span>
                   <div className="flex items-center gap-0.5 shrink-0">
                     <NotificationDetailDialog n={n} />
-                    <EditNotificationDialog n={n} />
+                    <Button asChild size="icon" variant="ghost" className="h-6 w-6" title="编辑">
+                      <Link to={`/notifications/${n.id}/edit`}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
                     {n.status === 1 && (
                       <Button size="icon" variant="ghost" className="h-6 w-6" title="发布" onClick={() => publishMut.mutate(n.id)}>
                         <Send className="h-3.5 w-3.5" />
@@ -309,7 +316,9 @@ function NotificationDetailDialog({ n }: { n: Notification }) {
           <p className="text-xs text-muted-foreground py-4">加载中...</p>
         ) : detail ? (
           <div className="space-y-3 text-sm">
-            <div className="prose prose-sm max-w-none whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: detail.content }} />
+            <div className="max-h-64 overflow-auto rounded-md border p-3">
+              <MarkdownPreview value={detail.content} />
+            </div>
             {/* Meta info */}
             <div className="admin-list-scroll border rounded-lg divide-y text-xs">
               {detail.publisher && (
@@ -434,102 +443,6 @@ function ApprovalSummarySection({ summary }: { summary: Notification["approval_s
   );
 }
 
-function EditNotificationDialog({ n }: { n: Notification }) {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [selectedCats, setSelectedCats] = useState<number[]>([]);
-  const qc = useQueryClient();
-
-  const { data: detail, isLoading: detailLoading } = useQuery({
-    queryKey: ["notification-detail", n.id],
-    queryFn: () => getNotification(n.id),
-    enabled: open,
-  });
-
-  const { data: categories } = useQuery({
-    queryKey: ["categories"],
-    queryFn: listCategories,
-    enabled: open,
-  });
-
-  const handleOpen = (isOpen: boolean) => {
-    setOpen(isOpen);
-    if (isOpen && detail) {
-      setTitle(detail.title);
-      setContent(detail.content);
-      setSelectedCats(detail.categories?.map((c) => c.id) ?? []);
-    }
-  };
-
-  const [initialized, setInitialized] = useState(false);
-  if (open && detail && !initialized) {
-    setTitle(detail.title);
-    setContent(detail.content);
-    setSelectedCats(detail.categories?.map((c) => c.id) ?? []);
-    setInitialized(true);
-  }
-  if (!open && initialized) setInitialized(false);
-
-  const mut = useMutation({
-    mutationFn: () => updateNotification(n.id, { title, content, categories: selectedCats }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-      qc.invalidateQueries({ queryKey: ["notification-detail", n.id] });
-      setOpen(false);
-      toast.success("更新成功");
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={handleOpen}>
-      <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-6 w-6" title="编辑">
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>编辑通知</DialogTitle>
-        </DialogHeader>
-        {detailLoading ? (
-          <p className="text-xs text-muted-foreground py-4">加载中...</p>
-        ) : (
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label>标题</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>内容</Label>
-              <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={6} />
-            </div>
-            <div className="space-y-1">
-              <Label>分类</Label>
-              <div className="flex gap-2 flex-wrap">
-                {categories?.map((c) => (
-                  <Badge
-                    key={c.id}
-                    variant={selectedCats.includes(c.id) ? "default" : "outline"}
-                    className="cursor-pointer"
-                    onClick={() => setSelectedCats((prev) => prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id])}
-                  >
-                    {c.name}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-        <DialogFooter>
-          <Button onClick={() => mut.mutate()} disabled={mut.isPending || detailLoading}>保存</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function ApproveDialog({ notificationId }: { notificationId: number }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -569,77 +482,6 @@ function ApproveDialog({ notificationId }: { notificationId: number }) {
           <Button size="sm" onClick={() => mut.mutate(1)} disabled={mut.isPending}>
             <Check className="h-3.5 w-3.5 mr-1" />通过
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CreateNotificationDialog() {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [selectedCats, setSelectedCats] = useState<number[]>([]);
-  const qc = useQueryClient();
-
-  const { data: categories } = useQuery({
-    queryKey: ["categories"],
-    queryFn: listCategories,
-    enabled: open,
-  });
-
-  const mut = useMutation({
-    mutationFn: () => createNotification({ title, content, categories: selectedCats }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-      qc.invalidateQueries({ queryKey: ["notification-stats"] });
-      setOpen(false);
-      setTitle("");
-      setContent("");
-      setSelectedCats([]);
-      toast.success("创建成功");
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="h-8">
-          <Plus className="h-3.5 w-3.5 mr-1" />新建通知
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>新建通知</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <Label>标题</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label>内容</Label>
-            <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={6} />
-          </div>
-          <div className="space-y-1">
-            <Label>分类</Label>
-            <div className="flex gap-2 flex-wrap">
-              {categories?.map((c) => (
-                <Badge
-                  key={c.id}
-                  variant={selectedCats.includes(c.id) ? "default" : "outline"}
-                  className="cursor-pointer"
-                  onClick={() => setSelectedCats((prev) => prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id])}
-                >
-                  {c.name}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button onClick={() => mut.mutate()} disabled={mut.isPending}>创建</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

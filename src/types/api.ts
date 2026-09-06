@@ -347,6 +347,22 @@ export interface HotWord {
   count: number;
 }
 
+// ---- Images ----
+export interface ManagedImage {
+  id: number;
+  filename: string;
+  original_name: string;
+  path: string;
+  url: string;
+  signed_url: string;
+  mime_type: string;
+  size: number;
+  note: string;
+  uploader_id: number;
+  created_at: string;
+  updated_at: string;
+}
+
 // ---- Heroes ----
 export interface Hero {
   id: number;
