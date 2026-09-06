@@ -160,21 +160,23 @@ function RolePermissionsDialog({ role }: { role: Role }) {
   const rolePerms = rolesWithPerms?.roles?.find((r) => r.role.id === role.id)?.permissions;
 
   const [selected, setSelected] = useState<number[]>([]);
+  const [seededRoleId, setSeededRoleId] = useState<number | null>(null);
 
   const updateMut = useMutation({
     mutationFn: () => updateRolePermissions(role.id, selected),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["roles-with-permissions"] }); toast.success("权限已更新"); setOpen(false); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["roles-with-permissions"] }); toast.success("权限已更新"); setSeededRoleId(null); setOpen(false); },
     onError: (e) => toast.error(e.message),
   });
 
   const handleOpen = (isOpen: boolean) => {
     setOpen(isOpen);
-    if (isOpen && rolePerms) {
-      setSelected(rolePerms.map((p) => p.id));
-    }
+    // 关闭时丢弃草稿，下次打开重新按服务端数据播种
+    if (!isOpen) setSeededRoleId(null);
   };
 
-  if (open && rolePerms && selected.length === 0 && rolePerms.length > 0) {
+  // 权限数据到达后只为当前角色播种一次，之后勾选状态完全由用户操作决定
+  if (open && rolePerms && seededRoleId !== role.id) {
+    setSeededRoleId(role.id);
     setSelected(rolePerms.map((p) => p.id));
   }
 
