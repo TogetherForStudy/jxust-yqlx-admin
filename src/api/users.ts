@@ -1,5 +1,5 @@
 import client, { unwrap } from "./client";
-import type { UserAuthDetail, UserFeatureInfo } from "@/types/api";
+import type { BindLimitRecord, PaginatedResult, UserAuthDetail, UserFeatureInfo } from "@/types/api";
 
 export function getUser(id: number) {
   return unwrap<UserAuthDetail>(client.get(`/admin/users/${id}`));
@@ -29,6 +29,20 @@ export function setLoginCredentials(id: number, data: { phone: string; password:
   return unwrap<{ message: string }>(client.put(`/admin/users/${id}/login-credentials`, data));
 }
 
+export function listBindLimitRecords(params?: {
+  keyword?: string;
+  page?: number;
+  page_size?: number;
+}) {
+  return unwrap<PaginatedResult<BindLimitRecord>>(
+    client.get("/admin/users/bind-limit-records", { params }),
+  );
+}
+
+export function resetUserBindCount(id: number) {
+  return unwrap<{ message: string }>(client.post(`/admin/users/${id}/bind-count/reset`));
+}
+
 export function resetUserCourseTableBindCount(id: number) {
-  return unwrap<string>(client.post(`/admin/coursetables/reset/${id}`));
+  return resetUserBindCount(id);
 }
