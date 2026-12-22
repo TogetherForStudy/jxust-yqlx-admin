@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -26,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import BindLimitList from "@/pages/users/bind-limit-list";
 import {
   Search,
   User,
@@ -47,6 +49,7 @@ import {
 import type { UserAuthDetail } from "@/types/api";
 
 export default function UsersPage() {
+  const [activeTab, setActiveTab] = useState("search");
   const [userId, setUserId] = useState("");
   const [searchId, setSearchId] = useState<number | null>(null);
   const queryClient = useQueryClient();
@@ -69,24 +72,43 @@ export default function UsersPage() {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-4 overflow-hidden">
-      <div className="flex items-center justify-end mt-1">
-        <form onSubmit={handleSearch} className="m-0.5 flex items-center gap-3 py-1">
-          <Input placeholder="输入用户 ID" value={userId} onChange={(e) => setUserId(e.target.value)} type="number" className="w-40 h-8 text-sm" />
-          <Button type="submit" size="sm" variant="outline" className="h-8" disabled={isLoading}>
-            <Search className="h-4 w-4" />
-          </Button>
-        </form>
-      </div>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+        <TabsList className="w-fit">
+          <TabsTrigger value="search">用户查询</TabsTrigger>
+          <TabsTrigger value="bind-limit">绑定超限账号</TabsTrigger>
+        </TabsList>
 
-      {error && <p className="text-sm text-destructive">查询失败: {error instanceof Error ? error.message : "未知错误"}</p>}
+        <TabsContent value="search" className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+          <div className="mt-1 flex items-center justify-end">
+            <form onSubmit={handleSearch} className="m-0.5 flex items-center gap-3 py-1">
+              <Input placeholder="输入用户 ID" value={userId} onChange={(e) => setUserId(e.target.value)} type="number" className="h-8 w-40 text-sm" />
+              <Button type="submit" size="sm" variant="outline" className="h-8" disabled={isLoading}>
+                <Search className="h-4 w-4" />
+              </Button>
+            </form>
+          </div>
 
-      {!user && !isLoading && !error && (
-        <p className="text-sm text-muted-foreground py-8 text-center">输入用户 ID 查询</p>
-      )}
+          {error && <p className="text-sm text-destructive">查询失败: {error instanceof Error ? error.message : "未知错误"}</p>}
 
-      {isLoading && <p className="text-sm text-muted-foreground">加载中...</p>}
+          {!user && !isLoading && !error && (
+            <p className="py-8 text-center text-sm text-muted-foreground">输入用户 ID 查询</p>
+          )}
 
-      {user && <UserDetail user={user} queryClient={queryClient} />}
+          {isLoading && <p className="text-sm text-muted-foreground">加载中...</p>}
+
+          {user && <UserDetail user={user} queryClient={queryClient} />}
+        </TabsContent>
+
+        <TabsContent value="bind-limit" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <BindLimitList
+            onViewUser={(id) => {
+              setUserId(String(id));
+              setSearchId(id);
+              setActiveTab("search");
+            }}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

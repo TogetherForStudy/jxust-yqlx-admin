@@ -4,6 +4,7 @@ import type {
   PomodoroRankingItem,
   ProjectOnlineStat,
   AllProjectsOnlineStatResponse,
+  MealStatsResponse,
   QuestionProject,
   UserGroupedCountStat,
   PaginatedResult,
@@ -27,6 +28,10 @@ export function getProjectOnline(projectId: number) {
 
 export function getAllProjectsOnlineStats() {
   return unwrap<AllProjectsOnlineStatResponse>(client.get("/admin/stats/projects/online"));
+}
+
+export function getMealStats() {
+  return unwrap<MealStatsResponse>(client.get("/admin/stats/meals"));
 }
 
 export function getCountdownStatsByUser(params?: { page?: number; page_size?: number }) {

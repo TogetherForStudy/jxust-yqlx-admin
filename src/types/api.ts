@@ -79,6 +79,16 @@ export interface AuthSession {
   last_refresh_at: number;
 }
 
+export interface BindLimitRecord {
+  user_id: number;
+  student_id: string;
+  real_name: string;
+  nickname: string;
+  class_id: string;
+  bind_count: number;
+  last_triggered_at: string;
+}
+
 // ---- RBAC ----
 export interface Role {
   id: number;
@@ -456,6 +466,21 @@ export interface AllProjectsOnlineStatItem {
 
 export interface AllProjectsOnlineStatResponse {
   projects: AllProjectsOnlineStatItem[];
+}
+
+export interface MealRankingItem {
+  id: number;
+  name: string;
+  campus: string;
+  location: string;
+  enabled: boolean;
+  votes: number;
+}
+
+export interface MealStatsResponse {
+  daily_users: { date: string; user_count: number }[];
+  top_likes: MealRankingItem[];
+  top_dislikes: MealRankingItem[];
 }
 
 export interface QuestionProject {

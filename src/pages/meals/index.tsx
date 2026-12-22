@@ -1,0 +1,187 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, Plus, Search } from "lucide-react";
+import { toast } from "sonner";
+import { ApiError } from "@/api/client";
+import { createMeal, listMeals, setMealStatus } from "@/api/meals";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+
+const campuses = ["三江东园", "三江西园", "红旗校区", "南昌校区"];
+const pageSize = 20;
+
+export default function MealsPage() {
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [campus, setCampus] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [query, setQuery] = useState("");
+  const filters = {
+    page,
+    size: pageSize,
+    campus: campus === "all" ? undefined : campus,
+    enabled: status === "all" ? undefined : status === "enabled",
+    q: query || undefined,
+  };
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["meals", filters],
+    queryFn: () => listMeals(filters),
+  });
+  const changeStatus = useMutation({
+    mutationFn: setMealStatus,
+    onSuccess: async ({ enabled }) => {
+      if (status !== "all" && data?.data.length === 1 && page > 1) setPage(page - 1);
+      toast.success(enabled ? "已上架" : "已下架");
+      await queryClient.invalidateQueries({ queryKey: ["meals"] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={campus} onValueChange={(value) => { setCampus(value); setPage(1); }}>
+          <SelectTrigger aria-label="筛选校区"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部校区</SelectItem>
+            {campuses.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
+          <SelectTrigger aria-label="筛选状态"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部状态</SelectItem>
+            <SelectItem value="enabled">已上架</SelectItem>
+            <SelectItem value="disabled">已下架</SelectItem>
+          </SelectContent>
+        </Select>
+        <form className="flex gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(String(new FormData(event.currentTarget).get("query")).trim());
+          setPage(1);
+        }}>
+          <Input type="search" name="query" placeholder="搜索菜名、店名或地点" maxLength={100}
+            onChange={(event) => { if (!event.target.value) { setQuery(""); setPage(1); } }} />
+          <Button type="submit" variant="outline" size="icon" aria-label="搜索"><Search /></Button>
+        </form>
+        <div className="ml-auto"><CreateMealDialog campus={filters.campus} /></div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="pl-4">菜品</TableHead>
+              <TableHead>校区</TableHead>
+              <TableHead>店名或地点</TableHead>
+              <TableHead className="text-right">好吃</TableHead>
+              <TableHead className="text-right" aria-sort="descending">不好吃<ArrowDown className="inline size-3" /></TableHead>
+              <TableHead className="text-center">状态</TableHead>
+              <TableHead className="pr-4 text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data?.data.map((meal) => (
+              <TableRow key={meal.id}>
+                <TableCell className="pl-4 font-medium">{meal.name}</TableCell>
+                <TableCell>{meal.campus}</TableCell>
+                <TableCell className="text-muted-foreground">{meal.location || "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{meal.likes}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  <span className={meal.dislikes > 0 ? "text-destructive font-medium" : ""}>{meal.dislikes}</span>
+                </TableCell>
+                <TableCell className="text-center">
+                  <Badge variant={meal.enabled ? "default" : "secondary"}>{meal.enabled ? "已上架" : "已下架"}</Badge>
+                </TableCell>
+                <TableCell className="pr-4 text-right">
+                  <Button variant="outline" size="sm" disabled={changeStatus.isPending}
+                    onClick={() => changeStatus.mutate({ id: meal.id, enabled: !meal.enabled })}>
+                    {meal.enabled ? "下架" : "上架"}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {error && <div className="p-6 text-center text-sm">{error.message}<Button variant="link" onClick={() => refetch()}>重试</Button></div>}
+        {isLoading && <p className="p-6 text-center text-sm text-muted-foreground">加载中…</p>}
+        {data?.total === 0 && <p className="p-6 text-center text-sm text-muted-foreground">没有符合条件的菜品</p>}
+      </div>
+      {data && (
+        <div className="flex items-center gap-2">
+          <span className="mr-auto text-xs text-muted-foreground">共 {data.total} 条 · 第 {page}/{totalPages} 页</span>
+          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</Button>
+          <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>下一页</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CreateMealDialog({ campus }: { campus?: string }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  const create = useMutation({
+    mutationFn: createMeal,
+    onSuccess: (meal) => {
+      setOpen(false);
+      toast.success(`已上架「${meal.name}」`);
+      queryClient.invalidateQueries({ queryKey: ["meals"] });
+    },
+    onError: (err) => toast.error(err instanceof ApiError && err.statusCode === 10005
+      ? "该校区和地点已有同名菜品，请检查已下架列表" : err.message),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => {
+      if (create.isPending) return;
+      if (next) setSelected(campus ?? "");
+      setOpen(next);
+    }}>
+      <DialogTrigger asChild><Button><Plus />新增菜品</Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>新增菜品</DialogTitle></DialogHeader>
+        <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          const name = String(fields.get("name")).trim();
+          if (!name) return toast.error("请输入菜名");
+          create.mutate({ campus: selected, name, location: String(fields.get("location")).trim() });
+        }}>
+          <div className="space-y-2">
+            <Label htmlFor="meal-campus">校区</Label>
+            <Select value={selected} onValueChange={setSelected}>
+              <SelectTrigger id="meal-campus" className="w-full"><SelectValue placeholder="选择校区" /></SelectTrigger>
+              <SelectContent>
+                {campuses.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meal-name">菜名</Label>
+            <Input id="meal-name" name="name" maxLength={64} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meal-location">店名或地点（选填）</Label>
+            <Input id="meal-location" name="location" maxLength={100} placeholder="例如 东区食堂二楼·朱家小馆" />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!selected || create.isPending}>保存并上架</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

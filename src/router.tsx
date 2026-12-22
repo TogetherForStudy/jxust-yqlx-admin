@@ -11,6 +11,7 @@ import ContributionsPage from "@/pages/contributions";
 import ReviewsPage from "@/pages/reviews";
 import MaterialsPage from "@/pages/materials";
 import HeroesPage from "@/pages/heroes";
+import MealsPage from "@/pages/meals";
 import ConfigPage from "@/pages/config";
 import PointsPage from "@/pages/points";
 import CourseTablesPage from "@/pages/course-tables";
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
       { path: "reviews", element: <ReviewsPage /> },
       { path: "materials", element: <MaterialsPage /> },
       { path: "heroes", element: <HeroesPage /> },
+      { path: "meals", element: <MealsPage /> },
       { path: "images", element: <ImagesPage /> },
       { path: "config", element: <ConfigPage /> },
       { path: "points", element: <PointsPage /> },

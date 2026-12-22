@@ -11,6 +11,7 @@ import {
   getStudyTaskStatsByUser,
 } from "@/api/stats";
 import { getTopMaterials, getHotWords } from "@/api/materials";
+import { MealStatsPanel } from "./meal-stats-panel";
 import { Bell, FileText, Users, Activity, Timer, TrendingUp, Hash, Flame, Calendar, BookOpen, GraduationCap } from "lucide-react";
 import type { MaterialListItem } from "@/types/api";
 
@@ -65,7 +66,7 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-6 overflow-y-auto [&::-webkit-scrollbar]:hidden">
+    <div className="scrollbar-hidden flex min-h-0 w-full flex-1 flex-col gap-6 overflow-y-auto">
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {stats.map((s) => {
@@ -82,6 +83,8 @@ export default function DashboardPage() {
           );
         })}
       </div>
+
+      <MealStatsPanel />
 
       {/* Ranked Lists */}
       <div className="columns-1 md:columns-2 lg:columns-3 gap-4 space-y-4">
