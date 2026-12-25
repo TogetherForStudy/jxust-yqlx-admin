@@ -4,6 +4,8 @@ import { ArrowDown, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
 import { createMeal, listMeals, setMealStatus } from "@/api/meals";
+import { useMealTips } from "@/hooks/use-meal-tips";
+import { MealTip, MealTipsError } from "@/components/meal-tip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -38,6 +40,7 @@ export default function MealsPage() {
     queryKey: ["meals", filters],
     queryFn: () => listMeals(filters),
   });
+  const tips = useMealTips();
   const changeStatus = useMutation({
     mutationFn: setMealStatus,
     onSuccess: async ({ enabled }) => {
@@ -78,11 +81,12 @@ export default function MealsPage() {
         </form>
         <div className="ml-auto"><CreateMealDialog campus={filters.campus} /></div>
       </div>
+      {tips.isError && <MealTipsError onRetry={() => tips.refetch()} />}
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
         <Table>
           <TableHeader className="bg-muted/50">
             <TableRow>
-              <TableHead className="pl-4">菜品</TableHead>
+              <TableHead className="pl-4">菜品或店铺</TableHead>
               <TableHead>校区</TableHead>
               <TableHead>店名或地点</TableHead>
               <TableHead className="text-right">好吃</TableHead>
@@ -94,9 +98,13 @@ export default function MealsPage() {
           <TableBody>
             {data?.data.map((meal) => (
               <TableRow key={meal.id}>
-                <TableCell className="pl-4 font-medium">{meal.name}</TableCell>
+                <TableCell className="min-w-48 max-w-sm pl-4 whitespace-normal wrap-anywhere">
+                  <span className="font-medium">{meal.name}</span>
+                  <span className="ml-2 text-xs tabular-nums text-muted-foreground">#{meal.id}</span>
+                  <MealTip text={tips.data?.[meal.id]} />
+                </TableCell>
                 <TableCell>{meal.campus}</TableCell>
-                <TableCell className="text-muted-foreground">{meal.location || "—"}</TableCell>
+                <TableCell className="min-w-32 max-w-xs whitespace-normal wrap-anywhere text-muted-foreground">{meal.location || "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">{meal.likes}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   <span className={meal.dislikes > 0 ? "text-destructive font-medium" : ""}>{meal.dislikes}</span>
