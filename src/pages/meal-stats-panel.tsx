@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ThumbsDown, ThumbsUp, Utensils } from "lucide-react";
 import { getMealStats } from "@/api/stats";
+import { useMealTips } from "@/hooks/use-meal-tips";
+import { MealTip, MealTipsError } from "@/components/meal-tip";
 import { Button } from "@/components/ui/button";
 import type { MealRankingItem, MealStatsResponse } from "@/types/api";
 
@@ -9,12 +11,14 @@ export function MealStatsPanel() {
     queryKey: ["meals", "stats"],
     queryFn: getMealStats,
   });
+  const tips = useMealTips();
 
   return (
     <section aria-label="今天吃什么" className="space-y-2">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold">
         <Utensils className="size-4 text-amber-500" />今天吃什么
       </h2>
+      {tips.isError && <MealTipsError onRetry={() => tips.refetch()} />}
       {isPending ? (
         <p className="text-xs text-muted-foreground">加载中…</p>
       ) : isError ? (
@@ -25,8 +29,8 @@ export function MealStatsPanel() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <DailyMealUsers days={data.daily_users} />
-          <MealRanking rating="好吃" items={data.top_likes} />
-          <MealRanking rating="不好吃" items={data.top_dislikes} />
+          <MealRanking rating="好吃" items={data.top_likes} tips={tips.data} />
+          <MealRanking rating="不好吃" items={data.top_dislikes} tips={tips.data} />
         </div>
       )}
     </section>
@@ -58,7 +62,11 @@ function DailyMealUsers({ days }: { days: MealStatsResponse["daily_users"] }) {
   );
 }
 
-function MealRanking({ rating, items }: { rating: "好吃" | "不好吃"; items: MealRankingItem[] }) {
+function MealRanking({ rating, items, tips }: {
+  rating: "好吃" | "不好吃";
+  items: MealRankingItem[];
+  tips?: Record<string, string>;
+}) {
   const Icon = rating === "好吃" ? ThumbsUp : ThumbsDown;
   const color = rating === "好吃" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
   return (
@@ -74,7 +82,7 @@ function MealRanking({ rating, items }: { rating: "好吃" | "不好吃"; items:
       ) : (
         <ol aria-label={`${rating}排行`} className="scrollbar-hidden max-h-60 divide-y overflow-y-auto">
           {items.map((item, index) => (
-            <li key={item.id} className="flex h-12 items-center gap-2 px-3 text-xs tabular-nums hover:bg-muted/50">
+            <li key={item.id} className="flex min-h-12 items-center gap-2 px-3 py-1.5 text-xs tabular-nums hover:bg-muted/50">
               <span className={`w-5 shrink-0 text-center font-bold ${index < 3 ? color : "text-muted-foreground"}`}>{index + 1}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
@@ -84,6 +92,7 @@ function MealRanking({ rating, items }: { rating: "好吃" | "不好吃"; items:
                 <p className="truncate text-muted-foreground" title={item.location}>
                   {item.campus}{item.location && ` · ${item.location}`}
                 </p>
+                <MealTip text={tips?.[item.id]} />
               </div>
               <span className={`shrink-0 font-medium ${color}`}>{item.votes} 票</span>
             </li>
