@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -28,12 +29,14 @@ export default function MealsPage() {
   const [page, setPage] = useState(1);
   const [campus, setCampus] = useState("all");
   const [status, setStatus] = useState("all");
+  const [supper, setSupper] = useState("all");
   const [query, setQuery] = useState("");
   const filters = {
     page,
     size: pageSize,
     campus: campus === "all" ? undefined : campus,
     enabled: status === "all" ? undefined : status === "enabled",
+    supper_available: supper === "all" ? undefined : supper === "available",
     q: query || undefined,
   };
   const { data, isLoading, error, refetch } = useQuery({
@@ -43,9 +46,14 @@ export default function MealsPage() {
   const tips = useMealTips();
   const changeStatus = useMutation({
     mutationFn: setMealStatus,
-    onSuccess: async ({ enabled }) => {
-      if (status !== "all" && data?.data.length === 1 && page > 1) setPage(page - 1);
-      toast.success(enabled ? "已上架" : "已下架");
+    onSuccess: async (changes) => {
+      const filtered = "supper_available" in changes ? supper !== "all" : status !== "all";
+      if (filtered && data?.data.length === 1 && page > 1) setPage(page - 1);
+      if ("supper_available" in changes) {
+        toast.success(changes.supper_available ? "已开启夜宵供应" : "已关闭夜宵供应");
+      } else {
+        toast.success(changes.enabled ? "已上架" : "已下架");
+      }
       await queryClient.invalidateQueries({ queryKey: ["meals"] });
     },
     onError: (err) => toast.error(err.message),
@@ -70,6 +78,14 @@ export default function MealsPage() {
             <SelectItem value="disabled">已下架</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={supper} onValueChange={(value) => { setSupper(value); setPage(1); }}>
+          <SelectTrigger aria-label="筛选夜宵供应"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部夜宵状态</SelectItem>
+            <SelectItem value="available">供应夜宵</SelectItem>
+            <SelectItem value="unavailable">不供应夜宵</SelectItem>
+          </SelectContent>
+        </Select>
         <form className="flex gap-2" onSubmit={(event) => {
           event.preventDefault();
           setQuery(String(new FormData(event.currentTarget).get("query")).trim());
@@ -91,6 +107,7 @@ export default function MealsPage() {
               <TableHead>店名或地点</TableHead>
               <TableHead className="text-right">好吃</TableHead>
               <TableHead className="text-right" aria-sort="descending">不好吃<ArrowDown className="inline size-3" /></TableHead>
+              <TableHead className="text-center">夜宵供应</TableHead>
               <TableHead className="text-center">状态</TableHead>
               <TableHead className="pr-4 text-right">操作</TableHead>
             </TableRow>
@@ -108,6 +125,14 @@ export default function MealsPage() {
                 <TableCell className="text-right tabular-nums">{meal.likes}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   <span className={meal.dislikes > 0 ? "text-destructive font-medium" : ""}>{meal.dislikes}</span>
+                </TableCell>
+                <TableCell className="text-center">
+                  <Switch
+                    aria-label={`${meal.name} #${meal.id} 夜宵供应`}
+                    checked={meal.supper_available}
+                    disabled={changeStatus.isPending}
+                    onCheckedChange={(available) => changeStatus.mutate({ id: meal.id, supper_available: available })}
+                  />
                 </TableCell>
                 <TableCell className="text-center">
                   <Badge variant={meal.enabled ? "default" : "secondary"}>{meal.enabled ? "已上架" : "已下架"}</Badge>
@@ -166,7 +191,12 @@ function CreateMealDialog({ campus }: { campus?: string }) {
           const fields = new FormData(event.currentTarget);
           const name = String(fields.get("name")).trim();
           if (!name) return toast.error("请输入菜名");
-          create.mutate({ campus: selected, name, location: String(fields.get("location")).trim() });
+          create.mutate({
+            campus: selected,
+            name,
+            location: String(fields.get("location")).trim(),
+            supper_available: fields.has("supper_available"),
+          });
         }}>
           <div className="space-y-2">
             <Label htmlFor="meal-campus">校区</Label>
@@ -184,6 +214,13 @@ function CreateMealDialog({ campus }: { campus?: string }) {
           <div className="space-y-2">
             <Label htmlFor="meal-location">店名或地点（选填）</Label>
             <Input id="meal-location" name="location" maxLength={100} placeholder="例如 东区食堂二楼·朱家小馆" />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="meal-supper">夜宵供应</Label>
+              <p className="text-xs text-muted-foreground">开启后，21:00 至次日 06:00 也会参与推荐</p>
+            </div>
+            <Switch id="meal-supper" name="supper_available" />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={!selected || create.isPending}>保存并上架</Button>

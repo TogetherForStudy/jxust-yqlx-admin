@@ -135,7 +135,7 @@ export default function AppLayout() {
             </div>
           </div>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="scrollbar-hidden">
           {navGroups.map((group) => (
             <SidebarGroup key={group.label}>
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
