@@ -5,6 +5,7 @@ export interface MealInput {
   campus: string;
   name: string;
   location: string;
+  supper_available: boolean;
 }
 
 interface Meal extends MealInput {
@@ -22,6 +23,7 @@ export function listMeals(params: {
   size: number;
   campus?: string;
   enabled?: boolean;
+  supper_available?: boolean;
   q?: string;
 }) {
   return unwrap<PaginatedResult<MealStats>>(client.get("/admin/meals", { params }));
@@ -31,6 +33,8 @@ export function createMeal(input: MealInput) {
   return unwrap<Meal>(client.post("/admin/meals", input));
 }
 
-export function setMealStatus({ id, enabled }: Pick<Meal, "id" | "enabled">) {
-  return unwrap<{ enabled: boolean }>(client.put(`/admin/meals/${id}/status`, { enabled }));
+type MealStatusChange = Pick<Meal, "enabled"> | Pick<Meal, "supper_available">;
+
+export function setMealStatus({ id, ...changes }: { id: number } & MealStatusChange) {
+  return unwrap<MealStatusChange>(client.put(`/admin/meals/${id}/status`, changes));
 }
