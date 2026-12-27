@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
-import { createMeal, listMeals, setMealStatus } from "@/api/meals";
+import { createMeal, listMeals, setMealStatus, updateMeal } from "@/api/meals";
+import type { Meal, MealInput } from "@/api/meals";
 import { useMealTips } from "@/hooks/use-meal-tips";
 import { MealTip, MealTipsError } from "@/components/meal-tip";
 import { Button } from "@/components/ui/button";
@@ -95,7 +96,7 @@ export default function MealsPage() {
             onChange={(event) => { if (!event.target.value) { setQuery(""); setPage(1); } }} />
           <Button type="submit" variant="outline" size="icon" aria-label="搜索"><Search /></Button>
         </form>
-        <div className="ml-auto"><CreateMealDialog campus={filters.campus} /></div>
+        <div className="ml-auto"><MealDialog campus={filters.campus} /></div>
       </div>
       {tips.isError && <MealTipsError onRetry={() => tips.refetch()} />}
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
@@ -138,10 +139,13 @@ export default function MealsPage() {
                   <Badge variant={meal.enabled ? "default" : "secondary"}>{meal.enabled ? "已上架" : "已下架"}</Badge>
                 </TableCell>
                 <TableCell className="pr-4 text-right">
-                  <Button variant="outline" size="sm" disabled={changeStatus.isPending}
-                    onClick={() => changeStatus.mutate({ id: meal.id, enabled: !meal.enabled })}>
-                    {meal.enabled ? "下架" : "上架"}
-                  </Button>
+                  <div className="flex justify-end gap-2">
+                    <MealDialog meal={meal} />
+                    <Button variant="outline" size="sm" disabled={changeStatus.isPending}
+                      onClick={() => changeStatus.mutate({ id: meal.id, enabled: !meal.enabled })}>
+                      {meal.enabled ? "下架" : "上架"}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -162,40 +166,50 @@ export default function MealsPage() {
   );
 }
 
-function CreateMealDialog({ campus }: { campus?: string }) {
+function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState("");
-  const create = useMutation({
-    mutationFn: createMeal,
-    onSuccess: (meal) => {
+  const isEditing = Boolean(meal);
+  const initialCampus = meal?.campus ?? campus ?? "";
+  const [selected, setSelected] = useState(initialCampus);
+  const [supperAvailable, setSupperAvailable] = useState(meal?.supper_available ?? false);
+  const save = useMutation({
+    mutationFn: (input: MealInput) => meal ? updateMeal(meal.id, input) : createMeal(input),
+    onSuccess: (saved) => {
       setOpen(false);
-      toast.success(`已上架「${meal.name}」`);
+      toast.success(isEditing ? `已修改「${saved.name}」` : `已上架「${saved.name}」`);
       queryClient.invalidateQueries({ queryKey: ["meals"] });
     },
     onError: (err) => toast.error(err instanceof ApiError && err.statusCode === 10005
-      ? "该校区和地点已有同名菜品，请检查已下架列表" : err.message),
+      ? "该校区和地点已有同名菜品" : err.message),
   });
 
   return (
     <Dialog open={open} onOpenChange={(next) => {
-      if (create.isPending) return;
-      if (next) setSelected(campus ?? "");
+      if (save.isPending) return;
+      if (next) {
+        setSelected(initialCampus);
+        setSupperAvailable(meal?.supper_available ?? false);
+      }
       setOpen(next);
     }}>
-      <DialogTrigger asChild><Button><Plus />新增菜品</Button></DialogTrigger>
+      <DialogTrigger asChild>
+        {isEditing
+          ? <Button variant="outline" size="sm">修改</Button>
+          : <Button><Plus />新增菜品</Button>}
+      </DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>新增菜品</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{isEditing ? "修改菜品" : "新增菜品"}</DialogTitle></DialogHeader>
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
           const name = String(fields.get("name")).trim();
           if (!name) return toast.error("请输入菜名");
-          create.mutate({
+          save.mutate({
             campus: selected,
             name,
             location: String(fields.get("location")).trim(),
-            supper_available: fields.has("supper_available"),
+            supper_available: supperAvailable,
           });
         }}>
           <div className="space-y-2">
@@ -209,21 +223,24 @@ function CreateMealDialog({ campus }: { campus?: string }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="meal-name">菜名</Label>
-            <Input id="meal-name" name="name" maxLength={64} required />
+            <Input id="meal-name" name="name" maxLength={64} defaultValue={meal?.name} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="meal-location">店名或地点（选填）</Label>
-            <Input id="meal-location" name="location" maxLength={100} placeholder="例如 东区食堂二楼·朱家小馆" />
+            <Input id="meal-location" name="location" maxLength={100} defaultValue={meal?.location}
+              placeholder="例如 东区食堂二楼·朱家小馆" />
           </div>
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
               <Label htmlFor="meal-supper">夜宵供应</Label>
               <p className="text-xs text-muted-foreground">开启后，21:00 至次日 06:00 也会参与推荐</p>
             </div>
-            <Switch id="meal-supper" name="supper_available" />
+            <Switch id="meal-supper" checked={supperAvailable} onCheckedChange={setSupperAvailable} />
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={!selected || create.isPending}>保存并上架</Button>
+            <Button type="submit" disabled={!selected || save.isPending}>
+              {isEditing ? "保存修改" : "保存并上架"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
