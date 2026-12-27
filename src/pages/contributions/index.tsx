@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { listContributions, reviewContribution, getContributionStatsAdmin } from "@/api/contributions";
 import { Button } from "@/components/ui/button";
@@ -171,7 +172,7 @@ function ContributionDetailDialog({ contribution: c }: { contribution: Contribut
       <DialogContent className="max-h-[80vh] w-[calc(100vw-2rem)] max-w-2xl overflow-auto">
         <DialogHeader><DialogTitle className="wrap-break-word pr-6">{c.title}</DialogTitle></DialogHeader>
         <div className="space-y-3 text-sm min-w-0">
-          <div className="prose prose-sm max-w-none wrap-break-word whitespace-pre-wrap **:wrap-break-word" dangerouslySetInnerHTML={{ __html: c.content }} />
+          <div className="prose prose-sm max-w-none wrap-break-word whitespace-pre-wrap **:wrap-break-word" dangerouslySetInnerHTML={{ __html: sanitizeHtml(c.content) }} />
           {/* Meta info */}
           <div className="border rounded-lg divide-y text-xs overflow-hidden">
             <div className="flex gap-1 px-2.5 py-1.5 items-center">

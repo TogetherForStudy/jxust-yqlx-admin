@@ -5,6 +5,7 @@ import type {
   ProjectOnlineStat,
   AllProjectsOnlineStatResponse,
   MealStatsResponse,
+  TelemetryStatsResponse,
   QuestionProject,
   UserGroupedCountStat,
   PaginatedResult,
@@ -32,6 +33,10 @@ export function getAllProjectsOnlineStats() {
 
 export function getMealStats() {
   return unwrap<MealStatsResponse>(client.get("/admin/stats/meals"));
+}
+
+export function getTelemetryStats(days = 7) {
+  return unwrap<TelemetryStatsResponse>(client.get("/admin/stats/telemetry", { params: { days } }));
 }
 
 export function getCountdownStatsByUser(params?: { page?: number; page_size?: number }) {

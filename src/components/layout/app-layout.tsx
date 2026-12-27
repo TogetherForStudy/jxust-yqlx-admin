@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation, Link } from "react-router";
 import { useAuthStore } from "@/hooks/use-auth";
 import { logout } from "@/api/auth";
+import { toast } from "sonner";
 import {
   Sidebar,
   SidebarContent,
@@ -99,7 +100,7 @@ const navGroups: NavGroup[] = [
 const navItems = navGroups.flatMap((group) => group.items);
 
 export default function AppLayout() {
-  const { token, user, clearAuth } = useAuthStore();
+  const { token, user } = useAuthStore();
   const location = useLocation();
   const currentTitle =
     navItems.find(
@@ -116,8 +117,8 @@ export default function AppLayout() {
   const handleLogout = async () => {
     try {
       await logout();
-    } finally {
-      clearAuth();
+    } catch {
+      if (useAuthStore.getState().token) toast.error("退出未完成，请稍后重试");
     }
   };
 

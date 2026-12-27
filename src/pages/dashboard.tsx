@@ -12,6 +12,7 @@ import {
 } from "@/api/stats";
 import { getTopMaterials, getHotWords } from "@/api/materials";
 import { MealStatsPanel } from "./meal-stats-panel";
+import { TelemetryStatsPanel } from "./telemetry-stats-panel";
 import { Bell, FileText, Users, Activity, Timer, TrendingUp, Hash, Flame, Calendar, BookOpen, GraduationCap } from "lucide-react";
 import type { MaterialListItem } from "@/types/api";
 
@@ -85,6 +86,8 @@ export default function DashboardPage() {
       </div>
 
       <MealStatsPanel />
+
+      <TelemetryStatsPanel />
 
       {/* Ranked Lists */}
       <div className="columns-1 md:columns-2 lg:columns-3 gap-4 space-y-4">

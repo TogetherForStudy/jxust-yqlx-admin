@@ -1,37 +1,31 @@
 import { create } from "zustand";
-import type { UserProfile } from "@/types/api";
+import type { LoginResponse, UserProfile } from "@/types/api";
+
+// 升级时移除旧版明文登录态。浏览器禁用本地存储时也可以使用内存登录态。
+try {
+  for (const key of ["token", "refresh_token", "user_info"]) {
+    localStorage.removeItem(key);
+  }
+} catch {
+  // 浏览器隐私设置可能禁止访问 localStorage。
+}
 
 interface AuthState {
   token: string | null;
-  refreshToken: string | null;
   user: UserProfile | null;
-  setAuth: (token: string, refreshToken: string, user: UserProfile) => void;
+  version: number;
+  setAuth: (result: LoginResponse, renewing?: boolean) => void;
   clearAuth: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  token: localStorage.getItem("token"),
-  refreshToken: localStorage.getItem("refresh_token"),
-  user: (() => {
-    try {
-      const s = localStorage.getItem("user_info");
-      return s ? (JSON.parse(s) as UserProfile) : null;
-    } catch {
-      return null;
-    }
-  })(),
-
-  setAuth: (token, refreshToken, user) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem("refresh_token", refreshToken);
-    localStorage.setItem("user_info", JSON.stringify(user));
-    set({ token, refreshToken, user });
-  },
-
-  clearAuth: () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("user_info");
-    set({ token: null, refreshToken: null, user: null });
-  },
+  token: null,
+  user: null,
+  version: 0,
+  setAuth: (result, renewing = false) => set((state) => ({
+    token: result.token,
+    user: result.user_info,
+    version: renewing ? state.version : state.version + 1,
+  })),
+  clearAuth: () => set((state) => ({ token: null, user: null, version: state.version + 1 })),
 }));

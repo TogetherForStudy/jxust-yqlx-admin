@@ -28,13 +28,8 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
-  refresh_token: string;
   access_token_expires_at: number;
   user_info: UserProfile;
-}
-
-export interface RefreshTokenRequest {
-  refresh_token: string;
 }
 
 // ---- User ----
@@ -481,6 +476,122 @@ export interface MealStatsResponse {
   daily_users: { date: string; user_count: number }[];
   top_likes: MealRankingItem[];
   top_dislikes: MealRankingItem[];
+}
+
+export interface TelemetryDailyPoint {
+  date: string;
+  count: number;
+}
+
+export interface TelemetryNamedCount {
+  key: string;
+  count: number;
+}
+
+export interface TelemetryHomeCardPrefs {
+  save_count: number;
+  reset_count: number;
+  top_cards: TelemetryNamedCount[];
+  hidden_cards: TelemetryNamedCount[];
+}
+
+export interface TelemetryDailyWordFunnel {
+  impression: number;
+  open_detail: number;
+  next_word: number;
+  review_prompt_open: number;
+  open_rate: number;
+}
+
+export interface TelemetryPomodoroFunnel {
+  focus_start: number;
+  focus_complete: number;
+  focus_reset: number;
+  break_start: number;
+  completion_rate: number;
+}
+
+export interface TelemetryReviewSettingStat {
+  key: string;
+  on_count: number;
+  total: number;
+  on_rate: number;
+}
+
+export interface TelemetryReviewProjectStat {
+  project_id: number;
+  project_name: string;
+  sessions: number;
+  completed: number;
+  answered: number;
+  correct: number;
+  accuracy_rate: number;
+  completion_rate: number;
+}
+
+export interface TelemetryReviewQuality {
+  sessions: number;
+  practice_sessions: number;
+  study_sessions: number;
+  completed: number;
+  completion_rate: number;
+  total_answered: number;
+  total_correct: number;
+  accuracy_rate: number;
+  avg_duration_sec: number;
+  scope_breakdown: TelemetryNamedCount[];
+  settings: TelemetryReviewSettingStat[];
+  top_projects: TelemetryReviewProjectStat[];
+}
+
+export interface TelemetrySearchModuleQuality {
+  module: string;
+  queries: number;
+  zero_results: number;
+  clicks: number;
+  fallbacks: number;
+  zero_result_rate: number;
+  click_rate: number;
+}
+
+export interface TelemetryImageErrors {
+  total: number;
+  by_source: TelemetryNamedCount[];
+  by_stage: TelemetryNamedCount[];
+  by_page: TelemetryNamedCount[];
+}
+
+export interface TelemetryClientErrorModals {
+  total: number;
+  by_error_type: TelemetryNamedCount[];
+  top_routes: TelemetryNamedCount[];
+  top_biz_codes: TelemetryNamedCount[];
+}
+
+export interface TelemetryMCPToolStat {
+  tool: string;
+  calls: number;
+  errors: number;
+  error_rate: number;
+  avg_latency_ms: number;
+}
+
+export interface TelemetryStatsResponse {
+  days: number;
+  total_events: number;
+  daily_trend: TelemetryDailyPoint[];
+  theme_distribution: TelemetryNamedCount[];
+  home_card_prefs: TelemetryHomeCardPrefs;
+  daily_word_funnel: TelemetryDailyWordFunnel;
+  pomodoro_funnel: TelemetryPomodoroFunnel;
+  discover_links: TelemetryNamedCount[];
+  gpa_tool_actions: TelemetryNamedCount[];
+  schedule_actions: TelemetryNamedCount[];
+  review_quality: TelemetryReviewQuality;
+  search_quality: TelemetrySearchModuleQuality[];
+  image_errors: TelemetryImageErrors;
+  client_error_modals: TelemetryClientErrorModals;
+  mcp_tools: TelemetryMCPToolStat[];
 }
 
 export interface QuestionProject {

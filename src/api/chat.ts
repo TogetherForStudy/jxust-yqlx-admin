@@ -1,4 +1,6 @@
 import client, { API_BASE_URL, unwrap } from "./client";
+import { useAuthStore } from "@/hooks/use-auth";
+import { refreshSession } from "./session";
 import type {
   ChatConversation,
   ChatConversationListResponse,
@@ -81,7 +83,7 @@ export async function streamChat({
   signal?: AbortSignal;
   onEvent: (event: ChatStreamEvent) => void;
 }) {
-  const token = localStorage.getItem("token");
+  const { token, version } = useAuthStore.getState();
   const body = checkpointId
     ? {
         conversation_id: conversationId,
@@ -93,15 +95,23 @@ export async function streamChat({
         message,
       };
 
-  const response = await fetch(`${API_BASE_URL}/chat/conversation`, {
+  const send = (accessToken: string | null) => fetch(API_BASE_URL + "/chat/conversation", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(accessToken ? { Authorization: "Bearer " + accessToken } : {}),
     },
     body: JSON.stringify(body),
     signal,
   });
+
+  let response = await send(token);
+  const current = useAuthStore.getState();
+  if (response.status === 401 && token && version === current.version && !signal?.aborted) {
+    if (current.token === token) await refreshSession();
+    if (version !== useAuthStore.getState().version) throw new Error("登录状态已变化");
+    response = await send(useAuthStore.getState().token);
+  }
 
   if (!response.ok || !response.body) {
     let messageText = `请求失败 (${response.status})`;

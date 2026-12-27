@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { marked } from "marked";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { signImage, uploadImage } from "@/api/images";
 import { extractLocalImagePaths } from "@/lib/markdown-images";
 import { toast } from "sonner";
@@ -351,9 +352,10 @@ export function MarkdownPreview({
       if (signedUrl) content = content.split(path).join(signedUrl);
     }
     const html = marked.parse(content, { async: false, gfm: true, breaks: true }) as string;
-    return html
+    const wrapped = html
       .replace(/<table>/gi, '<div class="table-wrapper"><table>')
       .replace(/<\/table>/gi, "</table></div>");
+    return sanitizeHtml(wrapped);
   }, [value, signedMap]);
 
   if (!value.trim()) {
