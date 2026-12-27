@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "dev": "vite --mode dev",
     "build": "tsc -b && vite build --mode prod",
     "lint": "eslint .",
@@ -16,6 +17,7 @@
     "axios": "^1.13.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dompurify": "^3.5.2",
     "lucide-react": "^0.577.0",
     "marked": "^18.0.11",
     "next-themes": "^0.4.6",

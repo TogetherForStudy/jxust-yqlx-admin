@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { useAuthStore } from "@/hooks/use-auth";
 import { login } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +11,6 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const setAuth = useAuthStore((s) => s.setAuth);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent) => {
@@ -23,8 +21,7 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      const res = await login({ phone, password });
-      setAuth(res.token, res.refresh_token, res.user_info);
+      await login({ phone, password });
       toast.success("登录成功");
       navigate("/", { replace: true });
     } catch (err: unknown) {

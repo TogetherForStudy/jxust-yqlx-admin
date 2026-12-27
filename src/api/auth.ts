@@ -1,16 +1,13 @@
 import client, { unwrap } from "./client";
-import type { LoginRequest, LoginResponse, AuthSession } from "@/types/api";
+import type { AuthSession } from "@/types/api";
+import { useAuthStore } from "@/hooks/use-auth";
 
-export function login(data: LoginRequest) {
-  return unwrap<LoginResponse>(client.post("/admin/auth/login", data));
-}
+export { login, logout } from "./session";
 
-export function logout() {
-  return unwrap<{ message: string }>(client.post("/auth/logout"));
-}
-
-export function logoutAll() {
-  return unwrap<{ message: string }>(client.post("/auth/logout-all"));
+export async function logoutAll() {
+  const result = await unwrap<{ message: string }>(client.post("/auth/logout-all"));
+  useAuthStore.getState().clearAuth();
+  return result;
 }
 
 export function getUserSessions() {
