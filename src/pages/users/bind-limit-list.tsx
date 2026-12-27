@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Clock, Eye, RotateCcw, Search } from "lucide-react";
+import { Clock, Eye, LoaderCircle, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 
 const PAGE_SIZE = 20;
@@ -68,7 +68,7 @@ export default function BindLimitList({ onViewUser }: BindLimitListProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
+      <form onSubmit={handleSearch} className="flex shrink-0 items-center gap-2">
         <Input
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
@@ -76,19 +76,13 @@ export default function BindLimitList({ onViewUser }: BindLimitListProps) {
           className="h-8 max-w-sm text-sm"
         />
         <Button type="submit" size="sm" variant="outline" className="h-8 gap-1" disabled={isLoading}>
-          <Search className="h-3.5 w-3.5" />
+          {isFetching ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
           搜索
         </Button>
         <span className="hidden text-xs text-muted-foreground md:inline">近 7 天触发绑定上限的待处理账号</span>
       </form>
 
-      <div className="admin-list-scroll relative min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
-        {isFetching && (
-          <div className="pointer-events-none sticky top-0 z-10 flex justify-center bg-background/80 py-2 text-xs text-muted-foreground backdrop-blur-sm [--admin-list-min-width:0]">
-            加载中...
-          </div>
-        )}
-
+      <div aria-busy={isFetching} className="admin-list-scroll min-h-0 flex-initial overflow-y-auto rounded-lg border divide-y">
         {records.map((record) => (
           <div
             key={record.user_id}
@@ -171,7 +165,7 @@ export default function BindLimitList({ onViewUser }: BindLimitListProps) {
       </div>
 
       {total > PAGE_SIZE && (
-        <div className="flex shrink-0 items-center justify-between">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             共 {total} 条 · 第 {page}/{totalPages} 页
           </p>
