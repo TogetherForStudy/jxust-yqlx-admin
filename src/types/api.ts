@@ -468,6 +468,7 @@ export interface MealRankingItem {
   name: string;
   campus: string;
   location: string;
+  tip: string;
   enabled: boolean;
   votes: number;
 }

@@ -5,13 +5,13 @@ import { toast } from "sonner";
 import { ApiError } from "@/api/client";
 import { createMeal, listMeals, setMealStatus, updateMeal } from "@/api/meals";
 import type { Meal, MealInput } from "@/api/meals";
-import { useMealTips } from "@/hooks/use-meal-tips";
-import { MealTip, MealTipsError } from "@/components/meal-tip";
+import { MealTip } from "@/components/meal-tip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -44,7 +44,6 @@ export default function MealsPage() {
     queryKey: ["meals", filters],
     queryFn: () => listMeals(filters),
   });
-  const tips = useMealTips();
   const changeStatus = useMutation({
     mutationFn: setMealStatus,
     onSuccess: async (changes) => {
@@ -98,7 +97,6 @@ export default function MealsPage() {
         </form>
         <div className="ml-auto"><MealDialog campus={filters.campus} /></div>
       </div>
-      {tips.isError && <MealTipsError onRetry={() => tips.refetch()} />}
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
         <Table>
           <TableHeader className="bg-muted/50">
@@ -119,7 +117,7 @@ export default function MealsPage() {
                 <TableCell className="min-w-48 max-w-sm pl-4 whitespace-normal wrap-anywhere">
                   <span className="font-medium">{meal.name}</span>
                   <span className="ml-2 text-xs tabular-nums text-muted-foreground">#{meal.id}</span>
-                  <MealTip text={tips.data?.[meal.id]} />
+                  <MealTip text={meal.tip} />
                 </TableCell>
                 <TableCell>{meal.campus}</TableCell>
                 <TableCell className="min-w-32 max-w-xs whitespace-normal wrap-anywhere text-muted-foreground">{meal.location || "—"}</TableCell>
@@ -198,7 +196,7 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
           ? <Button variant="outline" size="sm">修改</Button>
           : <Button><Plus />新增菜品</Button>}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>{isEditing ? "修改菜品" : "新增菜品"}</DialogTitle></DialogHeader>
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault();
@@ -209,6 +207,7 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
             campus: selected,
             name,
             location: String(fields.get("location")).trim(),
+            tip: String(fields.get("tip")).trim(),
             supper_available: supperAvailable,
           });
         }}>
@@ -229,6 +228,10 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
             <Label htmlFor="meal-location">店名或地点（选填）</Label>
             <Input id="meal-location" name="location" maxLength={100} defaultValue={meal?.location}
               placeholder="例如 东区食堂二楼·朱家小馆" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meal-tip">同学建议（选填）</Label>
+            <Textarea id="meal-tip" name="tip" className="min-h-20" rows={3} defaultValue={meal?.tip} />
           </div>
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
