@@ -21,6 +21,15 @@ import {
 } from "@/components/ui/select";
 
 const campuses = ["三江东园", "三江西园", "红旗校区", "南昌校区"];
+const periods = [
+  { key: "lunch_available", label: "午餐", hours: "06:00–16:00", defaultOn: true },
+  { key: "dinner_available", label: "晚餐", hours: "16:00–21:00", defaultOn: true },
+  { key: "supper_available", label: "夜宵", hours: "21:00–次日 06:00", defaultOn: false },
+] as const;
+const periodFilters = periods.flatMap(({ key, label }) => [
+  { value: key, label: `供应${label}`, params: { [key]: true } },
+  { value: `no_${key}`, label: `不供应${label}`, params: { [key]: false } },
+]);
 const PAGE_SIZE = 20;
 const filterTriggerClass = "gap-1 px-1.5 text-xs @sm:gap-2 @sm:px-2 @sm:text-sm";
 
@@ -29,14 +38,14 @@ export default function MealsPage() {
   const [page, setPage] = useState(1);
   const [campus, setCampus] = useState("all");
   const [status, setStatus] = useState("all");
-  const [supper, setSupper] = useState("all");
+  const [period, setPeriod] = useState("all");
   const [query, setQuery] = useState("");
   const filters = {
     page,
     size: PAGE_SIZE,
     campus: campus === "all" ? undefined : campus,
     enabled: status === "all" ? undefined : status === "enabled",
-    supper_available: supper === "all" ? undefined : supper === "available",
+    ...periodFilters.find(({ value }) => value === period)?.params,
     q: query || undefined,
   };
   const meals = useQuery({
@@ -46,8 +55,9 @@ export default function MealsPage() {
   const changeStatus = useMutation({
     mutationFn: setMealStatus,
     onSuccess: async (changes) => {
-      if ("supper_available" in changes) {
-        toast.success(changes.supper_available ? "已开启夜宵供应" : "已关闭夜宵供应");
+      const changed = periods.find(({ key }) => changes[key] !== undefined);
+      if (changed) {
+        toast.success(`已${changes[changed.key] ? "开启" : "关闭"}${changed.label}供应`);
       } else {
         toast.success(changes.enabled ? "已上架" : "已下架");
       }
@@ -101,14 +111,15 @@ export default function MealsPage() {
               <SelectItem value="disabled">已下架</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={supper} onValueChange={(value) => { setSupper(value); setPage(1); }}>
-            <SelectTrigger size="sm" className={filterTriggerClass} aria-label="筛选夜宵供应">
+          <Select value={period} onValueChange={(value) => { setPeriod(value); setPage(1); }}>
+            <SelectTrigger size="sm" className={filterTriggerClass} aria-label="筛选供应餐段">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部夜宵状态</SelectItem>
-              <SelectItem value="available">供应夜宵</SelectItem>
-              <SelectItem value="unavailable">不供应夜宵</SelectItem>
+              <SelectItem value="all">全部餐段</SelectItem>
+              {periodFilters.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -123,14 +134,14 @@ export default function MealsPage() {
       >
         {(meal) => (
           <div className="min-w-0 flex-1">
-            <div className="flex flex-col gap-1 @2xl:flex-row @2xl:items-center @2xl:gap-3">
+            <div className="flex flex-col gap-1 @4xl:flex-row @4xl:items-center @4xl:gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="w-12 shrink-0 text-center font-mono text-xs text-muted-foreground">#{meal.id}</span>
                 <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{meal.name}</span>
                 <Badge variant="outline" className="h-4 px-1.5 py-0 text-[10px]">{meal.campus}</Badge>
                 <span className="min-w-0 flex-1 text-xs wrap-anywhere text-muted-foreground">{meal.location || "—"}</span>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground @2xl:gap-4">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground @4xl:gap-3">
                 <div className="flex items-center gap-2 tabular-nums">
                   <span className="flex min-w-10 items-center gap-1 @2xl:min-w-12 @2xl:justify-end" title="好吃">
                     <ThumbsUp className="size-3.5" />
@@ -142,15 +153,20 @@ export default function MealsPage() {
                     <span className={meal.dislikes > 0 ? "font-medium text-destructive" : ""}>{meal.dislikes}</span>
                   </span>
                 </div>
-                <label className="flex shrink-0 items-center gap-1.5">
-                  夜宵
-                  <Switch
-                    aria-label={`${meal.name} #${meal.id} 夜宵供应`}
-                    checked={meal.supper_available}
-                    disabled={changeStatus.isPending}
-                    onCheckedChange={(available) => changeStatus.mutate({ id: meal.id, supper_available: available })}
-                  />
-                </label>
+                <div className="flex items-center gap-2.5">
+                  {periods.map(({ key, label }) => (
+                    <label key={key} className="flex items-center gap-1">
+                      {label}
+                      <Switch
+                        size="sm"
+                        aria-label={`${meal.name} #${meal.id} ${label}供应`}
+                        checked={meal[key]}
+                        disabled={changeStatus.isPending}
+                        onCheckedChange={(available) => changeStatus.mutate({ id: meal.id, [key]: available })}
+                      />
+                    </label>
+                  ))}
+                </div>
                 <Badge variant={meal.enabled ? "default" : "secondary"} className="h-4 px-1.5 py-0 text-[10px]">
                   {meal.enabled ? "已上架" : "已下架"}
                 </Badge>
@@ -185,7 +201,6 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
   const isEditing = Boolean(meal);
   const initialCampus = meal?.campus ?? campus ?? "";
   const [selected, setSelected] = useState(initialCampus);
-  const [supperAvailable, setSupperAvailable] = useState(meal?.supper_available ?? false);
   const save = useMutation({
     mutationFn: (input: MealInput) => meal ? updateMeal(meal.id, input) : createMeal(input),
     onSuccess: (saved) => {
@@ -202,7 +217,6 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
       if (save.isPending) return;
       if (next) {
         setSelected(initialCampus);
-        setSupperAvailable(meal?.supper_available ?? false);
       }
       setOpen(next);
     }}>
@@ -227,7 +241,9 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
             name,
             location: String(fields.get("location")).trim(),
             tip: String(fields.get("tip")).trim(),
-            supper_available: supperAvailable,
+            lunch_available: fields.has("lunch_available"),
+            dinner_available: fields.has("dinner_available"),
+            supper_available: fields.has("supper_available"),
           });
         }}>
           <div className="space-y-2">
@@ -252,13 +268,16 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
             <Label htmlFor="meal-tip">同学建议（选填）</Label>
             <Textarea id="meal-tip" name="tip" className="min-h-20" rows={3} defaultValue={meal?.tip} />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <Label htmlFor="meal-supper">夜宵供应</Label>
-              <p className="text-xs text-muted-foreground">开启后，21:00 至次日 06:00 也会参与推荐</p>
-            </div>
-            <Switch id="meal-supper" checked={supperAvailable} onCheckedChange={setSupperAvailable} />
-          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">供应餐段</legend>
+            {periods.map(({ key, label, hours, defaultOn }) => (
+              <div key={key} className="flex items-center gap-3">
+                <Label htmlFor={key}>{label}</Label>
+                <span className="flex-1 text-xs tabular-nums text-muted-foreground">{hours}</span>
+                <Switch id={key} name={key} defaultChecked={meal?.[key] ?? defaultOn} />
+              </div>
+            ))}
+          </fieldset>
           <DialogFooter>
             <Button type="submit" disabled={!selected || save.isPending}>
               {isEditing ? "保存修改" : "保存并上架"}

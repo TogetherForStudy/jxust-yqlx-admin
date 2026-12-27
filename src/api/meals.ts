@@ -1,12 +1,17 @@
 import client, { unwrap } from "./client";
 import type { PaginatedResult } from "@/types/api";
 
-export interface MealInput {
+export interface MealAvailability {
+  lunch_available: boolean;
+  dinner_available: boolean;
+  supper_available: boolean;
+}
+
+export interface MealInput extends MealAvailability {
   campus: string;
   name: string;
   location: string;
   tip: string;
-  supper_available: boolean;
 }
 
 export interface Meal extends MealInput {
@@ -24,9 +29,8 @@ export function listMeals(params: {
   size: number;
   campus?: string;
   enabled?: boolean;
-  supper_available?: boolean;
   q?: string;
-}) {
+} & Partial<MealAvailability>) {
   return unwrap<PaginatedResult<MealStats>>(client.get("/admin/meals", { params }));
 }
 
@@ -38,7 +42,7 @@ export function updateMeal(id: number, input: MealInput) {
   return unwrap<Meal>(client.put(`/admin/meals/${id}`, input));
 }
 
-type MealStatusChange = Pick<Meal, "enabled"> | Pick<Meal, "supper_available">;
+type MealStatusChange = Partial<MealAvailability & Pick<Meal, "enabled">>;
 
 export function setMealStatus({ id, ...changes }: { id: number } & MealStatusChange) {
   return unwrap<MealStatusChange>(client.put(`/admin/meals/${id}/status`, changes));
