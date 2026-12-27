@@ -5,6 +5,7 @@ export interface MealInput {
   campus: string;
   name: string;
   location: string;
+  tip: string;
   supper_available: boolean;
 }
 
