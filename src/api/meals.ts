@@ -8,7 +8,7 @@ export interface MealInput {
   supper_available: boolean;
 }
 
-interface Meal extends MealInput {
+export interface Meal extends MealInput {
   id: number;
   enabled: boolean;
 }
@@ -31,6 +31,10 @@ export function listMeals(params: {
 
 export function createMeal(input: MealInput) {
   return unwrap<Meal>(client.post("/admin/meals", input));
+}
+
+export function updateMeal(id: number, input: MealInput) {
+  return unwrap<Meal>(client.put(`/admin/meals/${id}`, input));
 }
 
 type MealStatusChange = Pick<Meal, "enabled"> | Pick<Meal, "supper_available">;
