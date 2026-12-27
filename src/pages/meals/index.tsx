@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Plus, Search } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
 import { createMeal, listMeals, setMealStatus, updateMeal } from "@/api/meals";
 import type { Meal, MealInput } from "@/api/meals";
 import { MealTip } from "@/components/meal-tip";
+import { AdminList, AdminSearchInput } from "@/components/admin-list";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -18,12 +19,10 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
 
 const campuses = ["三江东园", "三江西园", "红旗校区", "南昌校区"];
-const pageSize = 20;
+const PAGE_SIZE = 20;
+const filterTriggerClass = "gap-1 px-1.5 text-xs @sm:gap-2 @sm:px-2 @sm:text-sm";
 
 export default function MealsPage() {
   const queryClient = useQueryClient();
@@ -34,21 +33,19 @@ export default function MealsPage() {
   const [query, setQuery] = useState("");
   const filters = {
     page,
-    size: pageSize,
+    size: PAGE_SIZE,
     campus: campus === "all" ? undefined : campus,
     enabled: status === "all" ? undefined : status === "enabled",
     supper_available: supper === "all" ? undefined : supper === "available",
     q: query || undefined,
   };
-  const { data, isLoading, error, refetch } = useQuery({
+  const meals = useQuery({
     queryKey: ["meals", filters],
     queryFn: () => listMeals(filters),
   });
   const changeStatus = useMutation({
     mutationFn: setMealStatus,
     onSuccess: async (changes) => {
-      const filtered = "supper_available" in changes ? supper !== "all" : status !== "all";
-      if (filtered && data?.data.length === 1 && page > 1) setPage(page - 1);
       if ("supper_available" in changes) {
         toast.success(changes.supper_available ? "已开启夜宵供应" : "已关闭夜宵供应");
       } else {
@@ -58,108 +55,126 @@ export default function MealsPage() {
     },
     onError: (err) => toast.error(err.message),
   });
-  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Select value={campus} onValueChange={(value) => { setCampus(value); setPage(1); }}>
-          <SelectTrigger aria-label="筛选校区"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部校区</SelectItem>
-            {campuses.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
-          <SelectTrigger aria-label="筛选状态"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            <SelectItem value="enabled">已上架</SelectItem>
-            <SelectItem value="disabled">已下架</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={supper} onValueChange={(value) => { setSupper(value); setPage(1); }}>
-          <SelectTrigger aria-label="筛选夜宵供应"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部夜宵状态</SelectItem>
-            <SelectItem value="available">供应夜宵</SelectItem>
-            <SelectItem value="unavailable">不供应夜宵</SelectItem>
-          </SelectContent>
-        </Select>
-        <form className="flex gap-2" onSubmit={(event) => {
-          event.preventDefault();
-          setQuery(String(new FormData(event.currentTarget).get("query")).trim());
-          setPage(1);
-        }}>
-          <Input type="search" name="query" placeholder="搜索菜名、店名或地点" maxLength={100}
-            onChange={(event) => { if (!event.target.value) { setQuery(""); setPage(1); } }} />
-          <Button type="submit" variant="outline" size="icon" aria-label="搜索"><Search /></Button>
+    <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 p-0.5">
+        <form
+          className="flex min-w-0 flex-1 items-center gap-2 @2xl:max-w-72"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(String(new FormData(event.currentTarget).get("query")).trim());
+            setPage(1);
+          }}
+        >
+          <AdminSearchInput
+            type="search"
+            name="query"
+            placeholder="搜索菜名、店名或地点"
+            maxLength={100}
+            onChange={(event) => {
+              if (!event.target.value) {
+                setQuery("");
+                setPage(1);
+              }
+            }}
+          />
+          <Button type="submit" size="sm" variant="outline">搜索</Button>
         </form>
-        <div className="ml-auto"><MealDialog campus={filters.campus} /></div>
+        <div className="order-last flex w-full flex-wrap gap-2 @2xl:order-none @2xl:w-auto">
+          <Select value={campus} onValueChange={(value) => { setCampus(value); setPage(1); }}>
+            <SelectTrigger size="sm" className={filterTriggerClass} aria-label="筛选校区">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部校区</SelectItem>
+              {campuses.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
+            <SelectTrigger size="sm" className={filterTriggerClass} aria-label="筛选状态">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部状态</SelectItem>
+              <SelectItem value="enabled">已上架</SelectItem>
+              <SelectItem value="disabled">已下架</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={supper} onValueChange={(value) => { setSupper(value); setPage(1); }}>
+            <SelectTrigger size="sm" className={filterTriggerClass} aria-label="筛选夜宵供应">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部夜宵状态</SelectItem>
+              <SelectItem value="available">供应夜宵</SelectItem>
+              <SelectItem value="unavailable">不供应夜宵</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <MealDialog campus={filters.campus} />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="pl-4">菜品或店铺</TableHead>
-              <TableHead>校区</TableHead>
-              <TableHead>店名或地点</TableHead>
-              <TableHead className="text-right">好吃</TableHead>
-              <TableHead className="text-right" aria-sort="descending">不好吃<ArrowDown className="inline size-3" /></TableHead>
-              <TableHead className="text-center">夜宵供应</TableHead>
-              <TableHead className="text-center">状态</TableHead>
-              <TableHead className="pr-4 text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data?.data.map((meal) => (
-              <TableRow key={meal.id}>
-                <TableCell className="min-w-48 max-w-sm pl-4 whitespace-normal wrap-anywhere">
-                  <span className="font-medium">{meal.name}</span>
-                  <span className="ml-2 text-xs tabular-nums text-muted-foreground">#{meal.id}</span>
-                  <MealTip text={meal.tip} />
-                </TableCell>
-                <TableCell>{meal.campus}</TableCell>
-                <TableCell className="min-w-32 max-w-xs whitespace-normal wrap-anywhere text-muted-foreground">{meal.location || "—"}</TableCell>
-                <TableCell className="text-right tabular-nums">{meal.likes}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  <span className={meal.dislikes > 0 ? "text-destructive font-medium" : ""}>{meal.dislikes}</span>
-                </TableCell>
-                <TableCell className="text-center">
+      <AdminList
+        query={meals}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        emptyText="没有符合条件的菜品"
+      >
+        {(meal) => (
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-1 @2xl:flex-row @2xl:items-center @2xl:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="w-12 shrink-0 text-center font-mono text-xs text-muted-foreground">#{meal.id}</span>
+                <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{meal.name}</span>
+                <Badge variant="outline" className="h-4 px-1.5 py-0 text-[10px]">{meal.campus}</Badge>
+                <span className="min-w-0 flex-1 text-xs wrap-anywhere text-muted-foreground">{meal.location || "—"}</span>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground @2xl:gap-4">
+                <div className="flex items-center gap-2 tabular-nums">
+                  <span className="flex min-w-10 items-center gap-1 @2xl:min-w-12 @2xl:justify-end" title="好吃">
+                    <ThumbsUp className="size-3.5" />
+                    <span className="sr-only">好吃</span>{meal.likes}
+                  </span>
+                  <span className="flex min-w-10 items-center gap-1 @2xl:min-w-12 @2xl:justify-end" title="不好吃（按票数降序）">
+                    <ThumbsDown className="size-3.5" />
+                    <span className="sr-only">不好吃</span>
+                    <span className={meal.dislikes > 0 ? "font-medium text-destructive" : ""}>{meal.dislikes}</span>
+                  </span>
+                </div>
+                <label className="flex shrink-0 items-center gap-1.5">
+                  夜宵
                   <Switch
                     aria-label={`${meal.name} #${meal.id} 夜宵供应`}
                     checked={meal.supper_available}
                     disabled={changeStatus.isPending}
                     onCheckedChange={(available) => changeStatus.mutate({ id: meal.id, supper_available: available })}
                   />
-                </TableCell>
-                <TableCell className="text-center">
-                  <Badge variant={meal.enabled ? "default" : "secondary"}>{meal.enabled ? "已上架" : "已下架"}</Badge>
-                </TableCell>
-                <TableCell className="pr-4 text-right">
-                  <div className="flex justify-end gap-2">
-                    <MealDialog meal={meal} />
-                    <Button variant="outline" size="sm" disabled={changeStatus.isPending}
-                      onClick={() => changeStatus.mutate({ id: meal.id, enabled: !meal.enabled })}>
-                      {meal.enabled ? "下架" : "上架"}
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {error && <div className="p-6 text-center text-sm">{error.message}<Button variant="link" onClick={() => refetch()}>重试</Button></div>}
-        {isLoading && <p className="p-6 text-center text-sm text-muted-foreground">加载中…</p>}
-        {data?.total === 0 && <p className="p-6 text-center text-sm text-muted-foreground">没有符合条件的菜品</p>}
-      </div>
-      {data && (
-        <div className="flex items-center gap-2">
-          <span className="mr-auto text-xs text-muted-foreground">共 {data.total} 条 · 第 {page}/{totalPages} 页</span>
-          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</Button>
-          <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>下一页</Button>
-        </div>
-      )}
+                </label>
+                <Badge variant={meal.enabled ? "default" : "secondary"} className="h-4 px-1.5 py-0 text-[10px]">
+                  {meal.enabled ? "已上架" : "已下架"}
+                </Badge>
+                <div className="flex items-center gap-0.5 text-foreground">
+                  <MealDialog meal={meal} />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-6"
+                    title={meal.enabled ? "下架" : "上架"}
+                    disabled={changeStatus.isPending}
+                    onClick={() => changeStatus.mutate({ id: meal.id, enabled: !meal.enabled })}
+                  >
+                    {meal.enabled ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <div className="@2xl:pl-14">
+              <MealTip text={meal.tip} />
+            </div>
+          </div>
+        )}
+      </AdminList>
     </div>
   );
 }
@@ -192,9 +207,13 @@ function MealDialog({ campus, meal }: { campus?: string; meal?: Meal }) {
       setOpen(next);
     }}>
       <DialogTrigger asChild>
-        {isEditing
-          ? <Button variant="outline" size="sm">修改</Button>
-          : <Button><Plus />新增菜品</Button>}
+        {isEditing ? (
+          <Button variant="ghost" size="icon" className="size-6" title="修改菜品">
+            <Pencil className="size-3.5" />
+          </Button>
+        ) : (
+          <Button size="sm" className="ml-auto gap-1"><Plus className="size-3.5" />新增菜品</Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>{isEditing ? "修改菜品" : "新增菜品"}</DialogTitle></DialogHeader>

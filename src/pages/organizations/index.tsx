@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createOrganization,
@@ -8,6 +8,7 @@ import {
   updateOrganization,
   type OrganizationPayload,
 } from "@/api/organizations";
+import { AdminList, AdminSearchInput } from "@/components/admin-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,19 +34,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Building2,
   Eye,
   MapPin,
   Pencil,
   Phone,
   Plus,
-  Search,
   Shield,
   Trash2,
   Users,
@@ -98,7 +92,7 @@ export default function OrganizationsPage() {
   const [draftFilters, setDraftFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
 
-  const { data, isLoading } = useQuery({
+  const organizations = useQuery({
     queryKey: ["organizations", page, filters],
     queryFn: () =>
       listOrganizations({
@@ -114,17 +108,11 @@ export default function OrganizationsPage() {
   const deleteMut = useMutation({
     mutationFn: deleteOrganization,
     onSuccess: () => {
-      if ((data?.data.length ?? 0) <= 1 && page > 1) {
-        setPage((current) => current - 1);
-      }
       queryClient.invalidateQueries({ queryKey: ["organizations"] });
       toast.success("组织已删除");
     },
     onError: (error) => toast.error(error.message),
   });
-
-  const total = data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const handleSubmitFilters = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -139,210 +127,118 @@ export default function OrganizationsPage() {
   };
 
   return (
-    <div className="flex min-h-0 w-full flex-col gap-4 overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
-        <form className="flex flex-1 flex-wrap items-center gap-2 p-0.5" onSubmit={handleSubmitFilters}>
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
+    <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 p-0.5">
+        <form className="contents" onSubmit={handleSubmitFilters}>
+          <div className="min-w-0 flex-1 @4xl:w-56 @4xl:flex-none">
+            <AdminSearchInput
               value={draftFilters.query}
               onChange={(event) => setDraftFilters((current) => ({ ...current, query: event.target.value }))}
               placeholder="搜索名称、介绍、联系方式"
-              className="h-8 w-56 pl-7 text-sm"
             />
           </div>
-          <Input
-            value={draftFilters.organization_type}
-            onChange={(event) =>
-              setDraftFilters((current) => ({ ...current, organization_type: event.target.value }))
-            }
-            placeholder="组织类型"
-            className="h-8 w-32 text-sm"
-          />
-          <Input
-            value={draftFilters.affiliation}
-            onChange={(event) => setDraftFilters((current) => ({ ...current, affiliation: event.target.value }))}
-            placeholder="组织所属"
-            className="h-8 w-32 text-sm"
-          />
-          <Input
-            value={draftFilters.campus}
-            onChange={(event) => setDraftFilters((current) => ({ ...current, campus: event.target.value }))}
-            placeholder="校区"
-            className="h-8 w-28 text-sm"
-          />
-          <Button type="submit" size="sm" variant="outline" className="h-8 text-sm">
-            查询
-          </Button>
-          <Button type="button" size="sm" variant="ghost" className="h-8 text-sm" onClick={handleResetFilters}>
-            重置
-          </Button>
+          <div className="order-last flex w-full flex-wrap items-center gap-2 @4xl:order-none @4xl:w-auto">
+            <div className="grid w-full grid-cols-3 gap-2 @md:w-80">
+              <Input
+                value={draftFilters.organization_type}
+                onChange={(event) =>
+                  setDraftFilters((current) => ({ ...current, organization_type: event.target.value }))
+                }
+                placeholder="组织类型"
+                className="h-8 px-2 text-sm"
+              />
+              <Input
+                value={draftFilters.affiliation}
+                onChange={(event) => setDraftFilters((current) => ({ ...current, affiliation: event.target.value }))}
+                placeholder="组织所属"
+                className="h-8 px-2 text-sm"
+              />
+              <Input
+                value={draftFilters.campus}
+                onChange={(event) => setDraftFilters((current) => ({ ...current, campus: event.target.value }))}
+                placeholder="校区"
+                className="h-8 px-2 text-sm"
+              />
+            </div>
+            <Button type="submit" size="sm" variant="outline">查询</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters}>重置</Button>
+          </div>
         </form>
-
         <CreateOrganizationDialog />
       </div>
 
-      <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-4">
-        <SummaryCard
-          icon={Building2}
-          label="当前页组织"
-          value={String(data?.data.length ?? 0)}
-          color="text-sky-600"
-        />
-        <SummaryCard icon={Users} label="总组织数" value={String(total)} color="text-emerald-600" />
-        <SummaryCard
-          icon={Shield}
-          label="筛选条件"
-          value={String(countActiveFilters(filters))}
-          color="text-amber-600"
-        />
-        <SummaryCard
-          icon={MapPin}
-          label="当前页校区数"
-          value={String(new Set((data?.data ?? []).map((item) => item.campus).filter(Boolean)).size)}
-          color="text-rose-600"
-        />
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
-        {isLoading ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <p className="text-sm text-muted-foreground">加载中...</p>
-          </div>
-        ) : (
-          <div className="admin-list-scroll min-h-0 flex-1 overflow-auto">
-            <Table>
-              <TableBody>
-                {data?.data.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="text-muted-foreground">#{item.id}</TableCell>
-                    <TableCell className="max-w-48">
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate font-medium">{item.name}</span>
-                        <span className="truncate text-xs text-muted-foreground">{item.introduction || "暂无介绍"}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{item.organization_type || "未填写"}</Badge>
-                    </TableCell>
-                    <TableCell className="max-w-36 truncate">{item.affiliation || "-"}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{item.campus || "未填写"}</Badge>
-                    </TableCell>
-                    <TableCell className="max-w-36 truncate">{item.contact || "-"}</TableCell>
-                    <TableCell className="text-muted-foreground hidden md:table-cell">
-                      {formatDateTime(item.created_at, "date")}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <OrganizationDetailDialog item={item} />
-                        <EditOrganizationDialog item={item} />
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-destructive hover:text-destructive"
-                              title="删除"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>确认删除组织</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                确定要删除“{item.name}”吗？此操作不可撤销。
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>取消</AlertDialogCancel>
-                              <AlertDialogAction
-                                variant="destructive"
-                                onClick={() => deleteMut.mutate(item.id)}
-                                disabled={deleteMut.isPending}
-                              >
-                                删除
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {(!data?.data || data.data.length === 0) && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
-                      暂无组织数据
-                    </TableCell>
-                  </TableRow>
+      <AdminList
+        query={organizations}
+        page={page}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        emptyText="暂无组织数据"
+      >
+        {(item) => (
+          <>
+            <span className="w-12 shrink-0 text-center font-mono text-xs text-muted-foreground">#{item.id}</span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="truncate text-sm font-medium" title={item.name}>{item.name}</span>
+                {item.introduction && (
+                  <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground @5xl:block" title={item.introduction}>
+                    {item.introduction}
+                  </span>
                 )}
-              </TableBody>
-            </Table>
-          </div>
+              </div>
+              <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground @3xl:flex-1">
+                <Badge variant="secondary" className="h-4 max-w-24 px-1.5 py-0 text-[10px]">
+                  <span className="truncate">{item.organization_type || "未填写"}</span>
+                </Badge>
+                <span className="min-w-0 flex-1 truncate" title={item.affiliation}>{item.affiliation || "-"}</span>
+                <Badge variant="outline" className="h-4 max-w-20 px-1.5 py-0 text-[10px]">
+                  <span className="truncate">{item.campus || "未填写"}</span>
+                </Badge>
+              </div>
+              <span className="hidden w-28 truncate text-xs text-muted-foreground @3xl:block" title={item.contact}>
+                {item.contact || "-"}
+              </span>
+              <span className="hidden w-20 text-right text-xs text-muted-foreground @3xl:block">
+                {formatDateTime(item.created_at, "date")}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <OrganizationDetailDialog item={item} />
+              <EditOrganizationDialog item={item} />
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6 text-destructive hover:text-destructive"
+                    title="删除"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>确认删除组织</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      确定要删除“{item.name}”吗？此操作不可撤销。
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>取消</AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive"
+                      onClick={() => deleteMut.mutate(item.id)}
+                      disabled={deleteMut.isPending}
+                    >
+                      删除
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </>
         )}
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1">
-        <p className="text-xs text-muted-foreground">
-          共 {total} 条 · 第 {page}/{totalPages} 页
-        </p>
-        <div className="flex flex-wrap items-center gap-1">
-          <Button size="sm" variant="outline" className="h-8 px-2 text-sm" disabled={page <= 1} onClick={() => setPage(1)}>
-            首页
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 px-2 text-sm"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            上一页
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 px-2 text-sm"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            下一页
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 px-2 text-sm"
-            disabled={page >= totalPages}
-            onClick={() => setPage(totalPages)}
-          >
-            末页
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SummaryCard({
-  icon: Icon,
-  label,
-  value,
-  color,
-}: {
-  icon: typeof Building2;
-  label: string;
-  value: string;
-  color: string;
-}) {
-  return (
-    <div className="rounded-lg border px-3 py-2.5">
-      <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className={`h-3.5 w-3.5 ${color}`} />
-        {label}
-      </div>
-      <p className={`text-xl font-bold ${color}`}>{value}</p>
+      </AdminList>
     </div>
   );
 }
@@ -383,7 +279,7 @@ function CreateOrganizationDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" className="h-8 gap-1 text-sm">
+        <Button size="sm" className="ml-auto h-8 gap-1 text-sm">
           <Plus className="h-3.5 w-3.5" />
           新建组织
         </Button>
@@ -408,12 +304,6 @@ function EditOrganizationDialog({ item }: { item: Organization }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<OrganizationFormValues>(() => mapOrganizationToForm(item));
-
-  useEffect(() => {
-    if (open) {
-      setForm(mapOrganizationToForm(item));
-    }
-  }, [item, open]);
 
   const updateMut = useMutation({
     mutationFn: (payload: Partial<OrganizationPayload>) => updateOrganization(item.id, payload),
@@ -440,9 +330,15 @@ function EditOrganizationDialog({ item }: { item: Organization }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) setForm(mapOrganizationToForm(item));
+        setOpen(nextOpen);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-7 w-7" title="编辑">
+        <Button size="icon" variant="ghost" className="h-6 w-6" title="编辑">
           <Pencil className="h-3.5 w-3.5" />
         </Button>
       </DialogTrigger>
@@ -475,7 +371,7 @@ function OrganizationDetailDialog({ item }: { item: Organization }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-7 w-7" title="详情">
+        <Button size="icon" variant="ghost" className="h-6 w-6" title="详情">
           <Eye className="h-3.5 w-3.5" />
         </Button>
       </DialogTrigger>
@@ -598,10 +494,6 @@ function normalizeFilters(filters: FilterState): FilterState {
     affiliation: filters.affiliation.trim(),
     campus: filters.campus.trim(),
   };
-}
-
-function countActiveFilters(filters: FilterState) {
-  return Object.values(filters).filter(Boolean).length;
 }
 
 function mapOrganizationToForm(item: Organization): OrganizationFormValues {
