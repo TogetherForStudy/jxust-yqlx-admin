@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
-import { scheduleCacheRate } from "./telemetry-metrics";
+import { classifyModals, scheduleCacheRate } from "./telemetry-metrics";
 import { getTelemetryStats } from "@/api/stats";
 import { Button } from "@/components/ui/button";
 import type {
@@ -113,11 +113,10 @@ const IMAGE_PAGE_LABELS: Record<string, string> = {
 };
 
 const ERROR_TYPE_LABELS: Record<string, string> = {
-  network: "网络/断网",
+  network: "网络请求失败",
   timeout: "请求超时",
   http_5xx: "服务端 5xx",
   http_4xx: "客户端 4xx",
-  biz: "业务错误码",
 };
 
 function formatDuration(sec: number) {
@@ -505,16 +504,17 @@ function ToolsInteractionCard({ data }: { data: TelemetryStatsResponse }) {
 function FaultsAndMCPCard({ data }: { data: TelemetryStatsResponse }) {
   const img = data.image_errors;
   const modal = data.client_error_modals;
+  const { technical, types, bindLimit, otherBusiness, unknown } = classifyModals(modal);
 
   return (
     <div className="flex min-w-0 flex-col rounded-lg border">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <h3 className="flex items-center gap-1.5 text-sm font-medium">
           <AlertTriangle className="size-4 text-rose-500" />
-          端侧故障 & MCP 遥测
+          客户端与 MCP 遥测
         </h3>
         <span className="text-xs text-muted-foreground tabular-nums">
-          图裂 {img.total} · 弹窗 {modal.total}
+          图片失败 {img.total} · 技术异常弹窗 {technical}
         </span>
       </div>
 
@@ -551,21 +551,28 @@ function FaultsAndMCPCard({ data }: { data: TelemetryStatsResponse }) {
 
         <div className="space-y-1 border-t pt-2">
           <p className="font-medium text-muted-foreground">
-            客户端错误弹窗（共 {modal.total} 次）
+            客户端弹窗（共 {modal.total} 次）
           </p>
           {modal.total === 0 ? (
             <p className="text-muted-foreground">暂无报错弹窗</p>
           ) : (
             <div className="space-y-1.5">
               <div className="flex flex-wrap gap-1.5">
-                {modal.by_error_type.map((e) => (
+                <span className="py-0.5 font-medium">技术异常 {technical}</span>
+                {types.map((e) => (
                   <span key={e.key} className="rounded-md bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">
                     {ERROR_TYPE_LABELS[e.key] ?? e.key} {e.count}
                   </span>
                 ))}
               </div>
+              <div className="flex flex-wrap gap-2 text-muted-foreground">
+                <span>业务限制（课表绑定上限） {bindLimit}</span>
+                {otherBusiness > 0 && <span>其他业务错误 {otherBusiness}</span>}
+                {unknown > 0 && <span>未分类 {unknown}</span>}
+              </div>
               {modal.top_routes.length > 0 && (
                 <div className="divide-y rounded-md border">
+                  <p className="px-2 py-1 text-muted-foreground">全部弹窗涉及的接口</p>
                   {modal.top_routes.slice(0, 5).map((r) => (
                     <div key={r.key} className="flex items-center justify-between gap-2 px-2 py-1">
                       <code className="truncate text-[11px] text-muted-foreground" title={r.key}>
