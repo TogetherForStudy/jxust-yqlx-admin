@@ -564,6 +564,7 @@ export interface TelemetryImageErrors {
 
 export interface TelemetryClientErrorModals {
   total: number;
+  bind_limit_count?: number;
   by_error_type: TelemetryNamedCount[];
   top_routes: TelemetryNamedCount[];
   top_biz_codes: TelemetryNamedCount[];
