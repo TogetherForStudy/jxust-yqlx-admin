@@ -21,6 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import {
   LayoutDashboard,
+  ScrollText,
   Users,
   Shield,
   Bell,
@@ -56,6 +57,7 @@ const navGroups: NavGroup[] = [
     label: "总览",
     items: [
       { title: "仪表盘", href: "/", icon: LayoutDashboard },
+      { title: "日志管理", href: "/logs", icon: ScrollText },
     ],
   },
   {
@@ -100,7 +102,7 @@ const navGroups: NavGroup[] = [
 const navItems = navGroups.flatMap((group) => group.items);
 
 export default function AppLayout() {
-  const { token, user } = useAuthStore();
+  const { token, user, canViewLogs } = useAuthStore();
   const location = useLocation();
   const currentTitle =
     navItems.find(
@@ -142,7 +144,7 @@ export default function AppLayout() {
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {group.items.map((item) => (
+                  {group.items.filter((item) => item.href !== "/logs" || canViewLogs).map((item) => (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
                         asChild

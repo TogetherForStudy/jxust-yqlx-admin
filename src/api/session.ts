@@ -47,6 +47,11 @@ async function browserPost<T>(action: "login" | "refresh" | "logout", data?: Log
     if (!axios.isAxiosError(error)) throw error;
     // Axios 原始异常含密码、请求头等，仅向调用方传递业务提示和 HTTP 状态。
     const status = error.response?.status;
+    const retryAfter = Number(error.response?.headers?.["retry-after"]);
+    if (action === "login" && status === 429 && Number.isInteger(retryAfter) && retryAfter > 0) {
+      const wait = retryAfter >= 60 ? Math.ceil(retryAfter / 60) + " 分钟" : retryAfter + " 秒";
+      throw Object.assign(new Error(`登录尝试过于频繁，请在 ${wait} 后重试`), { status });
+    }
     const message = error.response?.data?.StatusMessage || "认证服务暂时不可用，请稍后重试";
     throw Object.assign(new Error(message), { status });
   }

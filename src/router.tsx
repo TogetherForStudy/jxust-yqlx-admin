@@ -28,6 +28,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: "logs", lazy: async () => ({ Component: (await import("@/pages/log-management")).default }) },
       { path: "users", element: <UsersPage /> },
       { path: "rbac", element: <RBACPage /> },
       { path: "notifications", element: <NotificationsPage /> },
