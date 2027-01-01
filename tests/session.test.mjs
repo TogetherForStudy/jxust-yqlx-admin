@@ -115,3 +115,29 @@ test("a cookie belonging to another account cannot replay a write", async () => 
   assert.equal(calls.length, 2);
   assert.equal(state().token, null);
 });
+
+test("dashboard requests share one renewal before sending a near-expiry token", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  state().setAuth({ ...result("old"), access_token_expires_at: now + 10 });
+  handle = config => {
+    if (config.url.endsWith("/browser/refresh")) {
+      return success(config, { ...result("new"), access_token_expires_at: now + 7200 });
+    }
+    assert.equal(config.headers.Authorization, "Bearer new");
+    return success(config, {});
+  };
+  await Promise.all(Array.from({ length: 14 }, (_, i) => client.get("/stats/" + i)));
+  assert.equal(calls.length, 15);
+  assert.ok(calls[0].url.endsWith("/browser/refresh"));
+  await client.get("/next");
+  assert.equal(calls.length, 16);
+});
+
+test("a proactive renewal cannot send a queued write under another account", async () => {
+  state().setAuth({ ...result("old"), access_token_expires_at: 1 });
+  handle = config => success(config, result("new", 9));
+  await assert.rejects(client.post("/write", {}));
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith("/browser/refresh"));
+  assert.equal(state().token, null);
+});

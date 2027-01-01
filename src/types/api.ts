@@ -28,6 +28,8 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
+  can_view_logs?: boolean;
+  can_view_trails?: boolean;
   access_token_expires_at: number;
   user_info: UserProfile;
 }
