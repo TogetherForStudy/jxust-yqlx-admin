@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createQuestion,
@@ -13,6 +13,16 @@ import {
   type QuestionPayload,
   type QuestionProjectPayload,
 } from "@/api/questions";
+import { QuestionContent } from "@/components/question-content";
+import {
+  buildBlankLabels,
+  detectSharedOptionPool,
+  getQuestionChanges,
+  getQuestionOptionEntries,
+  summarizeQuestionContent,
+  type BlankLabelInfo,
+  type SharedOptionPool,
+} from "@/lib/question-content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +55,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Eye, EyeOff, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Code2, Eye, EyeOff, Image as ImageIcon, Pencil, Plus, Search, Table2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { QuestionItem, QuestionProject } from "@/types/api";
 
@@ -56,6 +66,7 @@ const QUESTION_TYPE_OPTIONS = [
   { value: 1, label: "选择题" },
   { value: 2, label: "简答题" },
   { value: 3, label: "判断题" },
+  { value: 4, label: "多选题" },
 ] as const;
 const QUESTION_TYPE_META: Record<
   number,
@@ -74,7 +85,7 @@ const QUESTION_TYPE_META: Record<
     answerLabel: "父题说明",
     requiresOptions: false,
     badgeClassName: "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300",
-    answerPlaceholder: "请输入父子题说明",
+    answerPlaceholder: "可选",
   },
   1: {
     label: "选择题",
@@ -100,6 +111,14 @@ const QUESTION_TYPE_META: Record<
     badgeClassName: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     answerPlaceholder: "请输入判断题答案，如 对 / 错",
   },
+  4: {
+    label: "多选题",
+    answerTypeLabel: "选项答案",
+    answerLabel: "正确答案",
+    requiresOptions: true,
+    badgeClassName: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    answerPlaceholder: "请输入正确选项，如 AC",
+  },
 };
 
 function getStatusFilterValue(value: string) {
@@ -123,18 +142,6 @@ function getQuestionTypeMeta(type: number) {
 
 function isNullQuestionParent(parentId: number | null | undefined) {
   return parentId == null || parentId <= 0;
-}
-
-function formatQuestionParentLabel(parentId: number | null | undefined) {
-  return isNullQuestionParent(parentId) ? "NULL" : `#${parentId}`;
-}
-
-function formatQuestionOptions(options: string[]) {
-  if (!options.length) {
-    return "暂无选项";
-  }
-
-  return options.join(" · ");
 }
 
 function getQuestionTypeSelectOptions(currentType?: string) {
@@ -187,6 +194,7 @@ export default function QuestionsPage() {
         keyword: questionKeyword || undefined,
         project_id: activeProjectId ?? undefined,
         type: questionType === "all" ? undefined : Number(questionType),
+        include_content: true,
       }),
     enabled: activeProjectId !== null,
   });
@@ -408,29 +416,30 @@ export default function QuestionsPage() {
               查询
             </Button>
             <div className="flex justify-end">
-          <Dialog open={createQuestionOpen} onOpenChange={setCreateQuestionOpen}>
-            <DialogTrigger asChild>
-              <Button
-                type="button"
-                size="sm"
-                className="h-8 gap-1 text-sm"
-                disabled={activeProjectId === null}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                新建题目
-              </Button>
-            </DialogTrigger>
-            <QuestionEditor
-              key={`create-question-${activeProjectId ?? "all"}`}
-              title="新建题目"
-              confirmText="创建"
-              loading={createQuestionMut.isPending}
-              projects={projectsQuery.data?.data ?? []}
-              defaultProjectId={activeProjectId}
-              onSubmit={(payload) => createQuestionMut.mutate(payload)}
-            />
-          </Dialog>
-          </div>
+              <Dialog open={createQuestionOpen} onOpenChange={setCreateQuestionOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 gap-1 text-sm"
+                    disabled={activeProjectId === null}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    新建题目
+                  </Button>
+                </DialogTrigger>
+                {createQuestionOpen && (
+                  <QuestionEditor
+                    title="新建题目"
+                    confirmText="创建"
+                    loading={createQuestionMut.isPending}
+                    projects={projectsQuery.data?.data ?? []}
+                    defaultProjectId={activeProjectId}
+                    onSubmit={(payload) => createQuestionMut.mutate(payload)}
+                  />
+                )}
+              </Dialog>
+            </div>
           </form>
         </div>
 
@@ -634,77 +643,145 @@ function QuestionRow({
   onDelete: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [editOpen, setEditOpen] = useState(false);
-  const optionCount = Array.isArray(item.options) ? item.options.length : 0;
+  const [editItem, setEditItem] = useState<QuestionItem | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const optionEntries = useMemo(() => getQuestionOptionEntries(item), [item]);
+  const media = useMemo(() => summarizeQuestionContent(item.content), [item.content]);
   const typeMeta = getQuestionTypeMeta(item.type);
   const parentId = isNullQuestionParent(item.parent_id) ? null : item.parent_id;
   const isFamilyQuestion = item.type !== 0 && (parentId !== null || (item.sub_questions?.length ?? 0) > 0);
+  const showAnswerRow = item.type !== 0 || Boolean(item.answer);
 
   const updateMut = useMutation({
-    mutationFn: (payload: QuestionPayload) => updateQuestion(item.id, payload),
+    mutationFn: (changes: Partial<QuestionPayload>) => updateQuestion(item.id, changes),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-questions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-question-projects"] });
-      setEditOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["admin-question-preview"] });
+      setEditItem(null);
       toast.success("题目已更新");
     },
     onError: (error) => toast.error(error.message),
   });
 
   return (
-    <div className="group flex w-full min-w-0 items-start gap-3 px-3 py-2 hover:bg-muted/40 transition-colors">
+    <div
+      onClick={() => setPreviewOpen(true)}
+      className="group flex w-full min-w-0 cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40"
+    >
       <span className="w-14 shrink-0 pt-0.5 text-xs font-mono text-muted-foreground">#{item.id}</span>
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-medium">{item.title}</p>
-          <Badge variant="outline" className={`shrink-0 text-[10px] ${typeMeta.badgeClassName}`}>
-            {typeMeta.label}
-          </Badge>
-          {isFamilyQuestion ? (
-            <Badge variant="outline" className="shrink-0 text-[10px] text-muted-foreground">
-              父子题
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex items-start gap-2">
+          <QuestionContent
+            compact
+            text={item.title}
+            blocks={item.content?.title}
+            formulas={item.content?.formulas}
+            className="min-w-0 flex-1 text-sm font-medium leading-snug"
+          />
+          <div className="flex shrink-0 items-center gap-1 pt-0.5">
+            {media.hasFigure ? <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" aria-label="含插图" /> : null}
+            {media.hasTable ? <Table2 className="h-3.5 w-3.5 text-muted-foreground" aria-label="含表格" /> : null}
+            {media.hasCode ? <Code2 className="h-3.5 w-3.5 text-muted-foreground" aria-label="含代码" /> : null}
+            <Badge variant="outline" className={`shrink-0 text-[10px] ${typeMeta.badgeClassName}`}>
+              {typeMeta.label}
             </Badge>
-          ) : null}
+            {isFamilyQuestion ? (
+              <Badge variant="outline" className="shrink-0 text-[10px] text-muted-foreground">
+                子题
+              </Badge>
+            ) : null}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="truncate">{projectName}</span>
           <span>排序 {item.sort}</span>
-          <span>父题 {formatQuestionParentLabel(parentId)}</span>
+          {parentId !== null ? <span>父题 #{parentId}</span> : null}
         </div>
-        {typeMeta.requiresOptions && (
-          <p className="truncate text-xs text-muted-foreground">
-            选项 {optionCount} 个 · {formatQuestionOptions(item.options)}
-          </p>
+        {typeMeta.requiresOptions && optionEntries.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {optionEntries.slice(0, 4).map((opt) => (
+              <div
+                key={opt.index}
+                className={`max-w-56 truncate rounded border px-1.5 py-0.5 text-xs ${
+                  opt.isCorrect
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-border/70 bg-muted/30 text-muted-foreground"
+                }`}
+              >
+                <QuestionContent
+                  compact
+                  text={opt.text}
+                  blocks={opt.blocks}
+                  formulas={item.content?.formulas}
+                  className="inline"
+                />
+              </div>
+            ))}
+            {optionEntries.length > 4 ? (
+              <span className="self-center text-xs text-muted-foreground">+{optionEntries.length - 4}</span>
+            ) : null}
+          </div>
         )}
-        <div className="flex items-start gap-2 text-xs text-muted-foreground">
-          <span className="shrink-0">{typeMeta.answerLabel}</span>
-          <span className={item.type === 2 ? "line-clamp-1" : "truncate"}>{item.answer || "-"}</span>
-        </div>
+        {showAnswerRow && (
+          <div className="flex items-start gap-2 text-xs text-muted-foreground">
+            <span className="shrink-0 pt-0.5">{typeMeta.answerLabel}</span>
+            {item.type === 2 ? (
+              <QuestionContent
+                compact
+                text={item.answer || "-"}
+                blocks={item.content?.answer}
+                formulas={item.content?.formulas}
+                className="min-w-0 flex-1 text-xs"
+              />
+            ) : (
+              <span className="truncate font-medium text-foreground/80">{item.answer || "-"}</span>
+            )}
+          </div>
+        )}
       </div>
-      <div className="flex w-20 shrink-0 flex-col items-end gap-1">
+      <div className="flex w-16 shrink-0 flex-col items-end gap-1">
         <Badge variant={item.is_active ? "default" : "secondary"} className="px-2 text-[10px]">
           {item.is_active ? "启用" : "停用"}
         </Badge>
       </div>
-      <div className="flex w-20 shrink-0 items-center justify-end gap-0.5 pt-0.5">
-        <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      <div
+        className="flex w-20 shrink-0 items-center justify-end gap-0.5 pt-0.5"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-6 w-6"
+          title="预览题目"
+          onClick={() => setPreviewOpen(true)}
+        >
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+        <Dialog open={editItem !== null} onOpenChange={(open) => setEditItem(open ? item : null)}>
           <DialogTrigger asChild>
-            <Button size="icon" variant="ghost" className="h-6 w-6">
+            <Button size="icon" variant="ghost" className="h-6 w-6" title="编辑题目">
               <Pencil className="h-3.5 w-3.5" />
             </Button>
           </DialogTrigger>
-          <QuestionEditor
-            title={`编辑题目 #${item.id}`}
-            confirmText="保存"
-            loading={updateMut.isPending}
-            projects={projects}
-            initialValue={item}
-            onSubmit={(payload) => updateMut.mutate(payload)}
-          />
+          {editItem && (
+            <QuestionEditor
+              title={`编辑题目 #${item.id}`}
+              confirmText="保存"
+              loading={updateMut.isPending}
+              projects={projects}
+              initialValue={editItem}
+              onSubmit={(payload) => {
+                const changes = getQuestionChanges(editItem, payload);
+                if (Object.keys(changes).length) updateMut.mutate(changes);
+                else setEditItem(null);
+              }}
+            />
+          )}
         </Dialog>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:text-destructive">
+            <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive hover:text-destructive" title="删除题目">
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </AlertDialogTrigger>
@@ -719,120 +796,274 @@ function QuestionRow({
                 删除
               </AlertDialogAction>
             </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        {parentId == null ? null : <QuestionFamilyDialog item={item} projects={projects} />}
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
+      <QuestionPreviewDialog
+        item={item}
+        projects={projects}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+      />
     </div>
   );
 }
 
-function QuestionFamilyDialog({ item, projects }: { item: QuestionItem; projects: QuestionProject[] }) {
-  const [open, setOpen] = useState(false);
-  const familyRootId = item.parent_id ?? item.id;
-  const familyQuery = useQuery({
-    queryKey: ["admin-question-family", familyRootId],
-    queryFn: () => getQuestion(familyRootId),
+function QuestionPreviewDialog({
+  item,
+  projects,
+  open,
+  onOpenChange,
+}: {
+  item: QuestionItem;
+  projects: QuestionProject[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const rootId = item.parent_id ?? item.id;
+  const [focusedId, setFocusedId] = useState<number | null>(null);
+  const effectiveFocusedId = focusedId ?? item.id;
+  const detailQuery = useQuery({
+    queryKey: ["admin-question-preview", rootId],
+    queryFn: () => getQuestion(rootId),
     enabled: open,
   });
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setFocusedId(null);
+    onOpenChange(nextOpen);
+  };
+
+  useEffect(() => {
+    if (!open || !detailQuery.data || item.parent_id == null) return;
+    const target = document.getElementById(`preview-q-${item.id}`);
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [open, detailQuery.data, item.id, item.parent_id]);
+
+  const handleBlankClick = (blank: BlankLabelInfo) => {
+    setFocusedId(blank.subId);
+    document.getElementById(`preview-q-${blank.subId}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  };
+
+  const hasSubQuestions = (detailQuery.data?.sub_questions?.length ?? 0) > 0;
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-6 w-6" title="查看父题">
-          <Eye className="h-3.5 w-3.5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-4xl overflow-auto">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent
+        className="max-h-[88vh] overflow-y-auto sm:max-w-4xl"
+        onClick={(event) => event.stopPropagation()}
+      >
         <DialogHeader>
-          <DialogTitle>父子题预览</DialogTitle>
+          <DialogTitle>{hasSubQuestions ? "复合题预览" : "题目预览"}</DialogTitle>
         </DialogHeader>
-        {familyQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">加载题组中...</p>
-        ) : familyQuery.error ? (
-          <p className="py-8 text-center text-sm text-destructive">{familyQuery.error.message}</p>
-        ) : familyQuery.data ? (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>父题 #{familyQuery.data.id}</span>
-              <span>共 {(familyQuery.data.sub_questions?.length ?? 0) + 1} 题</span>
-              <span>当前定位 #{item.id}</span>
-            </div>
-            <QuestionFamilyCard item={familyQuery.data} projects={projects} activeId={item.id} />
-          </div>
+        {detailQuery.isLoading ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">加载题目中...</p>
+        ) : detailQuery.error ? (
+          <p className="py-10 text-center text-sm text-destructive">{detailQuery.error.message}</p>
+        ) : detailQuery.data ? (
+          <QuestionPreviewCard
+            item={detailQuery.data}
+            projects={projects}
+            activeId={effectiveFocusedId}
+            onBlankClick={handleBlankClick}
+          />
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">未获取到父题数据</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">未获取到题目数据</p>
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function QuestionFamilyCard({
+function SharedOptionPoolPanel({ pool }: { pool: SharedOptionPool }) {
+  const [expanded, setExpanded] = useState(pool.isWordBank);
+
+  return (
+    <div className="overflow-hidden rounded-lg border bg-muted/20">
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium hover:bg-muted/40"
+      >
+        <span>
+          {pool.isWordBank ? "词库" : "共用选项"}（{pool.items.length}）
+        </span>
+        {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+      </button>
+      {expanded && (
+        <div className="border-t p-3">
+          {pool.isWordBank ? (
+            <div className="flex flex-wrap gap-2">
+              {pool.items.map((opt) => (
+                <div
+                  key={opt.key}
+                  className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 text-sm"
+                >
+                  <span className="font-semibold text-primary">{opt.key}</span>
+                  <QuestionContent text={opt.text} blocks={opt.blocks} formulas={opt.formulas} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="divide-y rounded-md border bg-card">
+              {pool.items.map((opt) => (
+                <div key={opt.key} className="flex items-start gap-2.5 px-3 py-2 text-sm">
+                  <span className="mt-0.5 font-semibold text-primary">{opt.key}</span>
+                  <QuestionContent
+                    text={opt.text}
+                    blocks={opt.blocks}
+                    formulas={opt.formulas}
+                    className="min-w-0 flex-1"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuestionPreviewCard({
   item,
   projects,
   activeId,
+  onBlankClick,
+  sharedPool,
   level = 0,
+  subIndex,
 }: {
   item: QuestionItem;
   projects: QuestionProject[];
   activeId: number;
+  onBlankClick?: (blank: BlankLabelInfo) => void;
+  sharedPool?: SharedOptionPool | null;
   level?: number;
+  subIndex?: number;
 }) {
   const typeMeta = getQuestionTypeMeta(item.type);
   const projectName = projects.find((project) => project.id === item.project_id)?.name ?? `项目 ${item.project_id}`;
-  const children = [...(item.sub_questions ?? [])].sort((left, right) => {
-    if (left.sort !== right.sort) {
-      return left.sort - right.sort;
-    }
-
-    return left.id - right.id;
-  });
+  const children = useMemo(
+    () =>
+      [...(item.sub_questions ?? [])].sort((left, right) => {
+        if (left.sort !== right.sort) return left.sort - right.sort;
+        return left.id - right.id;
+      }),
+    [item.sub_questions],
+  );
+  const childSharedPool = useMemo(() => detectSharedOptionPool(children), [children]);
+  const blanks = useMemo(() => buildBlankLabels(children), [children]);
+  const optionEntries = useMemo(() => getQuestionOptionEntries(item), [item]);
+  const showOptions = (typeMeta.requiresOptions || item.type === 3) && optionEntries.length > 0 && !sharedPool;
+  const correctOptions = optionEntries.filter((opt) => opt.isCorrect);
+  const showAnswer = item.type === 2 || (Boolean(item.answer) && (!showOptions || !correctOptions.length));
+  const isHighlighted = level > 0 && activeId === item.id;
 
   return (
-    <div className={`rounded-lg border ${activeId === item.id ? "border-primary/40 bg-primary/5" : "bg-card"}`}>
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
-        <Badge variant={activeId === item.id ? "default" : "outline"} className="text-[10px]">
-          {level === 0 ? "父题" : "子题"}
-        </Badge>
+    <div
+      id={`preview-q-${item.id}`}
+      className={`rounded-lg border transition-colors ${
+        isHighlighted ? "border-primary/50 bg-primary/5" : "bg-card"
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-2 border-b px-3.5 py-2 text-xs">
+        {level > 0 && typeof subIndex === "number" ? (
+          <Badge variant={isHighlighted ? "default" : "outline"} className="text-[10px]">
+            小题 {subIndex + 1}
+          </Badge>
+        ) : children.length > 0 ? (
+          <Badge variant="outline" className="text-[10px]">
+            共 {children.length} 小题
+          </Badge>
+        ) : null}
         <Badge variant="outline" className={`text-[10px] ${typeMeta.badgeClassName}`}>
           {typeMeta.label}
         </Badge>
         <span className="text-muted-foreground">{projectName}</span>
-        <span className="text-muted-foreground">#{item.id}</span>
+        <span className="font-mono text-muted-foreground">#{item.id}</span>
         <span className="text-muted-foreground">排序 {item.sort}</span>
-        <span className="text-muted-foreground">父题 {formatQuestionParentLabel(item.parent_id)}</span>
       </div>
-      <div className="space-y-3 p-3">
-        <p className="text-sm font-medium whitespace-pre-wrap wrap-break-word">{item.title}</p>
-        {typeMeta.requiresOptions && (
-          <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">选项</p>
-            <div className="grid gap-1.5">
-              {item.options.map((option, index) => (
-                <div key={`${item.id}-${index}`} className="rounded-md border bg-muted/20 px-2.5 py-2 text-sm">
-                  <span className="wrap-break-word">{option}</span>
+
+      <div className="space-y-3.5 p-4">
+        <QuestionContent
+          text={item.title}
+          blocks={item.content?.title}
+          formulas={item.content?.formulas}
+          blanks={blanks}
+          onBlankClick={onBlankClick}
+          className="text-sm leading-relaxed"
+        />
+
+        {childSharedPool && <SharedOptionPoolPanel pool={childSharedPool} />}
+
+        {showOptions && (
+          <div className="grid gap-2">
+            {optionEntries.map((opt) => (
+              <div
+                key={`${item.id}-${opt.index}`}
+                className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                  opt.isCorrect
+                    ? "border-emerald-500/45 bg-emerald-500/10"
+                    : "border-border bg-muted/15"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <QuestionContent
+                    text={opt.text}
+                    blocks={opt.blocks}
+                    formulas={item.content?.formulas}
+                  />
                 </div>
-              ))}
-            </div>
+                {opt.isCorrect ? (
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                ) : null}
+              </div>
+            ))}
           </div>
         )}
-        <div className="rounded-md bg-muted/40 px-3 py-2">
-          <p className="text-xs text-muted-foreground">{typeMeta.answerLabel}</p>
-          <p className={`mt-1 text-sm whitespace-pre-wrap wrap-break-word ${item.type === 2 ? "line-clamp-1" : ""}`}>
-            {item.answer || "暂无答案"}
-          </p>
-        </div>
+
+        {showAnswer && (
+          <div className="rounded-lg border bg-muted/35 px-3.5 py-2.5">
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">{typeMeta.answerLabel}</p>
+            {item.type === 2 ? (
+              <QuestionContent
+                text={item.answer || "暂无答案"}
+                blocks={item.content?.answer}
+                formulas={item.content?.formulas}
+                className="text-sm"
+              />
+            ) : sharedPool && correctOptions.length ? (
+              correctOptions.map(({ key, index }) => {
+                const opt = sharedPool.items[index];
+                return (
+                  <div key={key} className="flex items-start gap-2 text-sm">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">{key}</span>
+                    <QuestionContent text={opt.text} blocks={opt.blocks} formulas={opt.formulas} className="min-w-0 flex-1" />
+                  </div>
+                );
+              })
+            ) : (
+              <div className="whitespace-pre-wrap text-sm">{item.answer}</div>
+            )}
+          </div>
+        )}
       </div>
+
       {children.length > 0 && (
-        <div className="space-y-3 border-t bg-muted/10 p-3">
-          {children.map((child) => (
-            <QuestionFamilyCard
+        <div className="space-y-3 border-t bg-muted/10 p-3.5">
+          {children.map((child, idx) => (
+            <QuestionPreviewCard
               key={child.id}
               item={child}
               projects={projects}
               activeId={activeId}
+              sharedPool={childSharedPool}
               level={level + 1}
+              subIndex={idx}
             />
           ))}
         </div>
@@ -935,22 +1166,18 @@ function QuestionEditor({
   const [parentId, setParentId] = useState(isNullQuestionParent(initialValue?.parent_id) ? "" : String(initialValue?.parent_id));
   const [type, setType] = useState(String(initialValue?.type ?? 1));
   const [titleValue, setTitleValue] = useState(initialValue?.title ?? "");
-  const [optionsValue, setOptionsValue] = useState((initialValue?.options ?? []).join("\n"));
+  const [options, setOptions] = useState(() => initialValue?.options.length ? initialValue.options : ["", ""]);
   const [answer, setAnswer] = useState(initialValue?.answer ?? "");
   const [sort, setSort] = useState(String(initialValue?.sort ?? 0));
   const [isActive, setIsActive] = useState(initialValue?.is_active ?? true);
   const typeMeta = getQuestionTypeMeta(Number(type));
   const typeOptions = getQuestionTypeSelectOptions(type);
 
-  const parsedOptions = optionsValue
-    .split("\n")
-    .map((item) => item.trim())
-    .filter(Boolean);
-  const parentIdValue = parentMode === "null" ? null : Number(parentId);
-  const optionsForSubmit = typeMeta.requiresOptions ? parsedOptions : [];
+  const isParent = type === "0";
+  const parentIdValue = isParent || parentMode === "null" ? null : Number(parentId);
 
   return (
-    <DialogContent className="max-w-2xl">
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
@@ -992,7 +1219,7 @@ function QuestionEditor({
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-1">
             <Label>父题</Label>
-            <Select value={parentMode} onValueChange={(value) => setParentMode(value as "null" | "id")}>
+            <Select disabled={isParent} value={isParent ? "null" : parentMode} onValueChange={(value) => setParentMode(value as "null" | "id")}>
               <SelectTrigger>
                 <SelectValue placeholder="父题类型" />
               </SelectTrigger>
@@ -1001,7 +1228,7 @@ function QuestionEditor({
                 <SelectItem value="id">指定父题 ID</SelectItem>
               </SelectContent>
             </Select>
-            {parentMode === "id" && (
+            {!isParent && parentMode === "id" && (
               <Input
                 value={parentId}
                 onChange={(event) => setParentId(event.target.value)}
@@ -1009,7 +1236,6 @@ function QuestionEditor({
                 placeholder="请输入父题 ID"
               />
             )}
-            <p className="text-xs text-muted-foreground">根题请选择 NULL，只有子题才需要填写父题 ID。</p>
           </div>
           <div className="space-y-1">
             <Label>排序</Label>
@@ -1021,19 +1247,43 @@ function QuestionEditor({
           <Textarea value={titleValue} onChange={(event) => setTitleValue(event.target.value)} className="min-h-24" />
         </div>
         {typeMeta.requiresOptions && (
-          <div className="space-y-1">
-            <Label>选项</Label>
-            <Textarea
-              value={optionsValue}
-              onChange={(event) => setOptionsValue(event.target.value)}
-              className="min-h-28"
-              placeholder="每行一个选项"
-            />
+          <div className="space-y-2">
+            {options.map((option, index) => {
+              const label = "选项 " + String.fromCharCode(65 + index);
+              return (
+                <div key={index} className="flex items-start gap-2">
+                  <Label className="shrink-0 pt-3" htmlFor={"question-option-" + index}>{label}</Label>
+                  <Textarea
+                    id={"question-option-" + index}
+                    value={option}
+                    onChange={(event) => {
+                      const updated = [...options];
+                      updated[index] = event.target.value;
+                      setOptions(updated);
+                    }}
+                    className="min-h-16 resize-y"
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={"删除" + label}
+                    disabled={options.length === 1}
+                    onClick={() => setOptions(options.filter((_, i) => i !== index))}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              );
+            })}
+            <Button type="button" size="sm" variant="outline" disabled={options.length >= 26} onClick={() => setOptions([...options, ""])}>
+              <Plus className="h-4 w-4" /> 添加选项
+            </Button>
           </div>
         )}
         <div className="space-y-1">
           <Label>{typeMeta.answerLabel}</Label>
-          {Number(type) === 2 ? (
+          {Number(type) === 2 || isParent ? (
             <Textarea
               value={answer}
               onChange={(event) => setAnswer(event.target.value)}
@@ -1049,12 +1299,7 @@ function QuestionEditor({
           )}
         </div>
         <div className="flex items-center justify-between rounded-lg border px-3 py-2">
-          <div>
-            <p className="text-sm font-medium">启用状态</p>
-            <p className="text-xs text-muted-foreground">
-              {typeMeta.requiresOptions ? `当前共识别到 ${parsedOptions.length} 个选项。` : `${typeMeta.label} 不展示选项。`}
-            </p>
-          </div>
+          <p className="text-sm font-medium">启用状态</p>
           <Switch checked={isActive} onCheckedChange={setIsActive} />
         </div>
       </div>
@@ -1065,9 +1310,9 @@ function QuestionEditor({
               project_id: Number(projectId),
               parent_id: parentIdValue,
               type: Number(type),
-              title: titleValue.trim(),
-              options: optionsForSubmit,
-              answer: answer.trim(),
+              title: titleValue,
+              options: typeMeta.requiresOptions ? options : [],
+              answer,
               sort: Number(sort),
               is_active: isActive,
             })
@@ -1076,11 +1321,11 @@ function QuestionEditor({
             loading ||
             !projectId ||
             !titleValue.trim() ||
-            !answer.trim() ||
+            (!isParent && !answer.trim()) ||
             type.trim() === "" ||
             sort.trim() === "" ||
-            (parentMode === "id" && !parentId.trim()) ||
-            (typeMeta.requiresOptions && parsedOptions.length === 0)
+            (parentIdValue !== null && (!Number.isInteger(parentIdValue) || parentIdValue < 1)) ||
+            (typeMeta.requiresOptions && options.some((option) => !option.trim()))
           }
         >
           {confirmText}

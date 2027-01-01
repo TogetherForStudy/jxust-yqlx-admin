@@ -612,6 +612,46 @@ export interface QuestionProject {
   updated_at: string;
 }
 
+export interface QuestionFormula {
+  tex: string;
+  svg: string;
+  width: number;
+  height: number;
+  depth: number;
+}
+
+export interface QuestionRun {
+  text?: string;
+  style?: string;
+  math?: string;
+  blank?: number;
+}
+
+export interface QuestionBlock {
+  type: "paragraph" | "heading" | "math" | "table" | "figure" | "code" | "hr" | string;
+  runs?: QuestionRun[];
+  quote?: boolean;
+  prefix?: string;
+  indent?: number;
+  level?: number;
+  code?: string;
+  rows?: QuestionRun[][][];
+  align?: string[];
+  src?: string;
+  preview?: string;
+  alt?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface QuestionContent {
+  version: number;
+  title?: QuestionBlock[];
+  answer?: QuestionBlock[];
+  options?: Record<string, QuestionBlock[]>;
+  formulas?: Record<string, QuestionFormula>;
+}
+
 export interface QuestionItem {
   id: number;
   project_id: number;
@@ -620,6 +660,7 @@ export interface QuestionItem {
   title: string;
   options: string[];
   answer: string;
+  content?: QuestionContent;
   sort: number;
   is_active: boolean;
   sub_questions?: QuestionItem[];

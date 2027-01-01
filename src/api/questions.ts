@@ -1,4 +1,5 @@
 import client, { unwrap } from "./client";
+import { normalizeQuestionContent } from "@/lib/question-content";
 import type { PaginatedResult, QuestionItem, QuestionProject } from "@/types/api";
 
 export interface QuestionProjectPayload {
@@ -64,6 +65,7 @@ function normalizeQuestionItem(item: QuestionItem): QuestionItem {
     ...item,
     parent_id: normalizeQuestionParentId((item as QuestionItem & { parent_id?: unknown }).parent_id),
     options: normalizeQuestionOptions((item as QuestionItem & { options?: unknown }).options),
+    content: normalizeQuestionContent((item as QuestionItem & { content?: unknown }).content),
     sub_questions: Array.isArray((item as QuestionItem & { sub_questions?: unknown }).sub_questions)
       ? ((item as QuestionItem & { sub_questions?: QuestionItem[] }).sub_questions ?? []).map(normalizeQuestionItem)
       : undefined,
@@ -112,6 +114,7 @@ export function listQuestions(params?: {
   sort_max?: number;
   created_from?: string;
   created_to?: string;
+  include_content?: boolean;
   page?: number;
   page_size?: number;
 }) {
@@ -131,13 +134,9 @@ export function createQuestion(data: QuestionPayload) {
   );
 }
 
-export function updateQuestion(id: number, data: QuestionPayload) {
-  return unwrap<string>(
-    client.put(`/admin/questions/${id}`, {
-      ...data,
-      parent_id: data.parent_id ?? 0,
-    }),
-  );
+export function updateQuestion(id: number, data: Partial<QuestionPayload>) {
+  const changes = data.parent_id === null ? { ...data, parent_id: 0 } : data;
+  return unwrap<QuestionItem>(client.put(`/admin/questions/${id}`, changes)).then(normalizeQuestionItem);
 }
 
 export function deleteQuestion(id: number) {
